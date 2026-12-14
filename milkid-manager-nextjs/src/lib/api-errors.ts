@@ -19,7 +19,10 @@ export function handleApiError(err: unknown) {
     return apiError('Validation failed', 422, 'VALIDATION_ERROR', err.flatten().fieldErrors);
   }
   if (err instanceof Error && err.message.startsWith('Database connection failed')) {
+    console.error('[api] Database connection failed:', err.message);
     return apiError('Database unavailable', 503, 'SERVICE_UNAVAILABLE');
   }
+  const message = err instanceof Error ? err.message : String(err);
+  console.error('[api] Unhandled request error:', message.replace(/\/\/[^@]+@/g, '//***@'));
   return apiError('Internal server error', 500, 'INTERNAL_ERROR');
 }
