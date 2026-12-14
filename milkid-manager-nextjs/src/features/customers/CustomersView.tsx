@@ -58,7 +58,7 @@ export function CustomersView() {
     formState: { errors, isSubmitting },
   } = useForm<CustomerFormValues>({
     resolver: zodResolver(customerFormSchema),
-    defaultValues: { name: '', phone: '', area: '', qtyLitres: 1, priceRupees: 90 },
+    defaultValues: { name: '', phone: '', area: '', qtyLitres: 0, priceRupees: 0 },
   });
 
   const loadCustomers = useCallback(async () => {
@@ -89,7 +89,7 @@ export function CustomersView() {
 
   function openAddForm() {
     setEditing(null);
-    reset({ name: '', phone: '', area: '', qtyLitres: 1, priceRupees: 90 });
+    reset({ name: '', phone: '', area: '', qtyLitres: 0, priceRupees: 0 });
     setShowForm(true);
   }
 
@@ -224,19 +224,19 @@ export function CustomersView() {
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField id="cust-name" label="Name *" error={errors.name?.message}>
-                <Input id="cust-name" placeholder="e.g. Karthik" {...register('name')} />
+                <Input id="cust-name" placeholder="Enter customer name" {...register('name')} />
               </FormField>
               <FormField id="cust-phone" label="Phone (10 digits)" error={errors.phone?.message}>
                 <Input
                   id="cust-phone"
                   type="tel"
                   inputMode="numeric"
-                  placeholder="9876543210"
+                  placeholder="10-digit mobile number"
                   {...register('phone')}
                 />
               </FormField>
               <FormField id="cust-area" label="Area / Street" error={errors.area?.message}>
-                <Input id="cust-area" placeholder="e.g. Anna Nagar" {...register('area')} />
+                <Input id="cust-area" placeholder="Enter area or street" {...register('area')} />
               </FormField>
               <FormField id="cust-qty" label="Daily Quantity (Litres) *" error={errors.qtyLitres?.message}>
                 <Input

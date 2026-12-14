@@ -1,6 +1,6 @@
 'use client';
 
-import { History, IndianRupee, MessageCircle, Search, Wallet } from 'lucide-react';
+import { Download, History, IndianRupee, MessageCircle, Search, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +13,7 @@ import { useMilkid } from '@/hooks/useMilkid';
 import { getBusinessDate, getBusinessMonth } from '@/lib/date';
 import { inr } from '@/lib/milkid';
 import { mlToLitres, paiseToRupees, rupeesToPaise } from '@/lib/money';
+import { buildPdfBlob } from '@/lib/pdf';
 import {
   billingService,
   type BillingCustomerRow,
@@ -138,6 +139,28 @@ export function MoneyView() {
     }
   }
 
+  function handleDownloadPdf() {
+    if (!summary) return;
+    const lines = [
+      `Generated: ${getBusinessDate()}`,
+      `Billed: Rs.${paiseToRupees(summary.totalBilledPaise)} | Collected: Rs.${paiseToRupees(summary.totalPaidPaise)} | Outstanding: Rs.${paiseToRupees(summary.totalOutstandingPaise)}`,
+      '------------------------------------------------------------------------',
+      'Code | Customer | Litres | Billed | Paid | Due',
+      ...items.map(
+        r =>
+          `${r.customerCode} | ${r.name} | ${mlToLitres(r.totalDeliveredMl)}L | Rs.${paiseToRupees(r.totalBilledPaise)} | Rs.${paiseToRupees(r.totalPaidPaise)} | Rs.${paiseToRupees(r.outstandingPaise)}`,
+      ),
+    ];
+    const blob = buildPdfBlob(`Milkid Manager - Billing Report (${month})`, lines);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `milkid-billing-${month}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('PDF report downloaded');
+  }
+
   return (
     <>
       <PageHeader title="Money & Billing" subtitle={`Monthly overview · ${month}`} />
@@ -221,6 +244,10 @@ export function MoneyView() {
             <option value="paid">Paid</option>
             <option value="credit">Credit balance</option>
           </select>
+          <Button variant="secondary" onClick={handleDownloadPdf} disabled={!summary || loading}>
+            <Download className="h-4 w-4" />
+            Download PDF
+          </Button>
         </div>
 
         {error && <ErrorState message={error} />}
@@ -243,7 +270,29 @@ export function MoneyView() {
                 `Hello ${row.name},\n\nYour Milkid milk bill for ${month} is ${inr(paiseToRupees(row.totalBilledPaise))}.\n\nAmount paid: ${inr(paiseToRupees(row.totalPaidPaise))}\nOutstanding balance: ${inr(paiseToRupees(row.outstandingPaise))}\n\nKindly complete the pending payment. Thank you!`,
               );
 
-              return (
+              function handleDownloadPdf() {
+    if (!summary) return;
+    const lines = [
+      `Generated: ${getBusinessDate()}`,
+      `Billed: Rs.${paiseToRupees(summary.totalBilledPaise)} | Collected: Rs.${paiseToRupees(summary.totalPaidPaise)} | Outstanding: Rs.${paiseToRupees(summary.totalOutstandingPaise)}`,
+      '------------------------------------------------------------------------',
+      'Code | Customer | Litres | Billed | Paid | Due',
+      ...items.map(
+        r =>
+          `${r.customerCode} | ${r.name} | ${mlToLitres(r.totalDeliveredMl)}L | Rs.${paiseToRupees(r.totalBilledPaise)} | Rs.${paiseToRupees(r.totalPaidPaise)} | Rs.${paiseToRupees(r.outstandingPaise)}`,
+      ),
+    ];
+    const blob = buildPdfBlob(`Milkid Manager - Billing Report (${month})`, lines);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `milkid-billing-${month}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('PDF report downloaded');
+  }
+
+  return (
                 <div
                   key={row.customerId}
                   className="flex flex-col justify-between gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
