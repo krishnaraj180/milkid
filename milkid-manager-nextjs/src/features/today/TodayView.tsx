@@ -10,16 +10,40 @@ import { Input } from '@/components/ui/Input';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { StatCard } from '@/components/ui/StatCard';
 import { useMilkid } from '@/hooks/useMilkid';
-import { mlToLitres } from '@/lib/money';
+import { getBusinessDate } from '@/lib/date';
+import { inr } from '@/lib/milkid';
+import { mlToLitres, paiseToRupees } from '@/lib/money';
 import type { DailyDeliverySummary } from '@/lib/summary';
+import { billingService, type BillingSummary } from '@/services/billing.service';
 import { bottleService } from '@/services/bottle.service';
 import { deliveryService, type DailyDeliveryItem } from '@/services/delivery.service';
 
+type ViewPeriod = 'daily' | 'weekly' | 'monthly';
+
+function getWeekDates(anchorDate: string): string[] {
+  const base = new Date(`${anchorDate}T00:00:00Z`);
+  const dayOfWeek = base.getUTCDay(); // 0 = Sun
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(base);
+  monday.setUTCDate(base.getUTCDate() + mondayOffset);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setUTCDate(monday.getUTCDate() + i);
+    return d.toISOString().slice(0, 10);
+  });
+}
+
 export function TodayView() {
   const { showToast } = useMilkid();
+  const [period, setPeriod] = useState<ViewPeriod>('daily');
+  const [selectedDate, setSelectedDate] = useState(() => getBusinessDate());
   const [date, setDate] = useState('');
   const [items, setItems] = useState<DailyDeliveryItem[]>([]);
   const [summary, setSummary] = useState<DailyDeliverySummary | null>(null);
+  const [weeklySummaries, setWeeklySummaries] = useState<
+    Array<DailyDeliverySummary & { revenuePaise: number }>
+  >([]);
+  const [monthlySummary, setMonthlySummary] = useState<BillingSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -29,16 +53,34 @@ export function TodayView() {
     setLoading(true);
     setError('');
     try {
-      const res = await deliveryService.getDaily();
-      setDate(res.date);
-      setItems(res.items);
-      setSummary(res.summary);
+      if (period === 'daily') {
+        const res = await deliveryService.getDaily(selectedDate);
+        setDate(res.date);
+        setItems(res.items);
+        setSummary(res.summary);
+      } else if (period === 'weekly') {
+        const weekDates = getWeekDates(selectedDate);
+        const results = await Promise.all(weekDates.map(d => deliveryService.getDaily(d)));
+        setWeeklySummaries(
+          results.map(r => ({
+            ...r.summary,
+            revenuePaise: r.items.reduce(
+              (sum, i) => sum + (i.status === 'delivered' ? i.delivery?.amountPaise ?? 0 : 0),
+              0,
+            ),
+          })),
+        );
+      } else {
+        const month = selectedDate.slice(0, 7);
+        const res = await billingService.list({ month, limit: 1 });
+        setMonthlySummary(res.summary);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load daily deliveries');
+      setError(err instanceof Error ? err.message : 'Failed to load management data');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [period, selectedDate]);
 
   useEffect(() => {
     loadDaily();
@@ -105,17 +147,110 @@ export function TodayView() {
 
   const areas = [...new Set(visible.map(i => i.customer.area || 'Unassigned Area'))].sort();
 
+  const dailyRevenuePaise = items.reduce(
+    (sum, i) => sum + (i.status === 'delivered' ? i.delivery?.amountPaise ?? 0 : 0),
+    0,
+  );
+  const weeklyRevenuePaise = weeklySummaries.reduce((sum, d) => sum + d.revenuePaise, 0);
+
   return (
     <>
       <PageHeader
-        title="Today's Deliveries"
-        subtitle={date ? `Business date: ${date} (Asia/Kolkata)` : 'Loading schedule…'}
+        title="Delivery Management"
+        subtitle={`Selected date: ${selectedDate} (Asia/Kolkata)`}
       />
       <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
-        {loading && !summary ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1">
+            {(['daily', 'weekly', 'monthly'] as const).map(p => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPeriod(p)}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                  period === p
+                    ? 'bg-emerald-700 text-white'
+                    : 'text-slate-600 hover:bg-stone-100'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              aria-label="Select business date"
+              value={selectedDate}
+              onChange={e => {
+                if (e.target.value) setSelectedDate(e.target.value);
+              }}
+              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+            />
+            <Button variant="secondary" onClick={loadDaily} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        {loading && !summary && !weeklySummaries.length && !monthlySummary ? (
           <LoadingSkeleton />
         ) : error ? (
           <ErrorState message={error} />
+        ) : period === 'weekly' ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <StatCard
+                label="Weekly Revenue"
+                value={inr(paiseToRupees(weeklyRevenuePaise))}
+                tone="emerald"
+              />
+              <StatCard
+                label="Weekly Delivered"
+                value={`${weeklySummaries.reduce((s, d) => s + d.totalDeliveredLitres, 0)} L`}
+              />
+              <StatCard
+                label="Weekly Stops"
+                value={weeklySummaries.reduce((s, d) => s + d.deliveredCount, 0)}
+              />
+            </div>
+            <div className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white px-4 py-2 shadow-xs">
+              {weeklySummaries.map(daySum => (
+                <div key={daySum.date} className="flex items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">{daySum.date}</p>
+                    <p className="text-xs text-slate-500">
+                      {daySum.deliveredCount}/{daySum.totalCustomers} stops · {daySum.totalDeliveredLitres} L ·{' '}
+                      <b className="text-emerald-700">{inr(paiseToRupees(daySum.revenuePaise))}</b>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                      {daySum.completionPercentage}%
+                    </span>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setSelectedDate(daySum.date);
+                        setPeriod('daily');
+                      }}
+                    >
+                      View Day
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : period === 'monthly' && monthlySummary ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatCard label="Month" value={monthlySummary.billingMonth} />
+            <StatCard label="Delivered Milk" value={`${mlToLitres(monthlySummary.totalDeliveredMl)} L`} tone="emerald" />
+            <StatCard label="Monthly Revenue" value={inr(paiseToRupees(monthlySummary.totalBilledPaise))} tone="emerald" />
+            <StatCard label="Collected" value={inr(paiseToRupees(monthlySummary.totalPaidPaise))} />
+          </div>
         ) : (
           <>
             {summary && (
@@ -139,10 +274,10 @@ export function TodayView() {
                   icon={<Users className="h-4 w-4" />}
                 />
                 <StatCard
-                  label="Completion"
-                  value={`${summary.completionPercentage}%`}
+                  label="Daily Revenue"
+                  value={inr(paiseToRupees(dailyRevenuePaise))}
                   tone="emerald"
-                  subtext={`${summary.deliveredCount} of ${summary.totalCustomers} stops`}
+                  subtext={`${summary.deliveredCount} of ${summary.totalCustomers} stops (${summary.completionPercentage}%)`}
                 />
               </div>
             )}
@@ -187,7 +322,13 @@ export function TodayView() {
                     (sum, i) => sum + mlToLitres(i.customer.dailyQuantityMl),
                     0,
                   );
-                  return (
+                  const dailyRevenuePaise = items.reduce(
+    (sum, i) => sum + (i.status === 'delivered' ? i.delivery?.amountPaise ?? 0 : 0),
+    0,
+  );
+  const weeklyRevenuePaise = weeklySummaries.reduce((sum, d) => sum + d.revenuePaise, 0);
+
+  return (
                     <section key={area} className="space-y-2">
                       <div className="flex items-center justify-between px-1">
                         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -201,7 +342,13 @@ export function TodayView() {
                         {stops.map(({ customer, status }) => {
                           const delivered = status === 'delivered';
                           const busy = !!pendingIds[customer._id];
-                          return (
+                          const dailyRevenuePaise = items.reduce(
+    (sum, i) => sum + (i.status === 'delivered' ? i.delivery?.amountPaise ?? 0 : 0),
+    0,
+  );
+  const weeklyRevenuePaise = weeklySummaries.reduce((sum, d) => sum + d.revenuePaise, 0);
+
+  return (
                             <div
                               key={customer._id}
                               className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"

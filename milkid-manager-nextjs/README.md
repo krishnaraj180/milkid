@@ -9,9 +9,8 @@ Internal dairy business management system built with **Next.js App Router**, **T
    npm install
    ```
 2. Copy `.env.example` to `.env.local` and configure:
-   - `MONGODB_URI`: MongoDB Atlas SRV connection string
+   - `MONGODB_URI`: MongoDB Atlas SRV connection string. URL-encode special characters in the database password.
    - `AUTH_SECRET`: 32+ character random secret (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
-   - `AUTH_URL`: `http://localhost:3000` (or production URL)
    - `APP_TIMEZONE`: `Asia/Kolkata`
 3. Create the administrator account:
    ```bash
@@ -21,6 +20,12 @@ Internal dairy business management system built with **Next.js App Router**, **T
    ```bash
    npm run dev
    ```
+
+### Vercel deployment
+
+- Add `MONGODB_URI` and `AUTH_SECRET` to the Vercel project's Environment Variables for each deployment environment you use, then redeploy.
+- Leave `AUTH_URL` unset on Vercel unless you need to override it; never set it to `http://localhost:3000` in production.
+- Make sure MongoDB Atlas network access permits connections from your Vercel deployment. Prefer configured Vercel egress IPs or a private connection where available.
 
 ## Legacy Data Migration & Reconciliation
 
