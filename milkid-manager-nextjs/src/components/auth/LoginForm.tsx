@@ -77,7 +77,7 @@ export function LoginForm() {
           id="login-email"
           type="email"
           autoComplete="email"
-          placeholder="admin@milkid.in"
+          placeholder="Enter administrator email"
           {...register('email')}
         />
       </FormField>
