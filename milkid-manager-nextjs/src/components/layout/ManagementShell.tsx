@@ -1,0 +1,28 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { MobileNavigation } from '@/components/layout/MobileNavigation';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Toast } from '@/components/ui/Toast';
+import { useMilkid } from '@/hooks/useMilkid';
+
+export function ManagementShell({ children }: { children: ReactNode }) {
+  const { storageError, toast } = useMilkid();
+
+  return (
+    <div className="flex min-h-screen bg-[#f8faf8] text-slate-900 md:h-screen md:overflow-hidden">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col pb-20 md:overflow-y-auto md:pb-0">
+        {storageError && (
+          <div className="mx-auto w-full max-w-5xl px-4 pt-3 md:px-6">
+            <ErrorState message="Browser storage is unavailable. Your changes may not survive a reload." />
+          </div>
+        )}
+        <main className="flex-1">{children}</main>
+      </div>
+      <MobileNavigation />
+      <Toast message={toast} />
+    </div>
+  );
+}

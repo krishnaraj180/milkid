@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: milkid-manager
+    runtime: node
+    plan: starter
+    branch: main
+    buildCommand: npm ci && npx next build --webpack
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: MONGODB_URI
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_URL
+        sync: false

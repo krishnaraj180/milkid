@@ -1,0 +1,134 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createInitialState, normalizeState, day, dueOf, recordDelivery, recordPayment, costSummary, customerHasHistory } from '../src/lib/milkid.ts';
+
+test('defaults and original storage format are compatible', () => {
+  const original = { c: [{ id: 1, qty: 1, price: 90 }], log: {}, paid: {}, cost: { feed: 7000 } };
+  const state = normalizeState(original);
+  assert.equal(state.c[0].id, 1);
+  assert.equal(state.cost.feed, 7000);
+  assert.equal(state.cost.price, 90);
+});
+
+test('local calendar date is formatted correctly', () => {
+  assert.equal(day(new Date(2026, 11, 13, 1, 0)), '2026-12-13');
+});
+
+test('delivered litres and accumulated payments yield the correct monthly balance', () => {
+  let state = createInitialState();
+  const customer = { id: 1, qty: 1.5, price: 90 };
+  state = recordDelivery(state, '2026-12-01', 1, true);
+  state = recordDelivery(state, '2026-12-02', 1, true);
+  state = recordDelivery(state, '2026-12-03', 1, false);
+  state = recordDelivery(state, '2026-11-30', 1, true);
+  state = recordPayment(state, '2026-12', 1, 100);
+  state = recordPayment(state, '2026-12', 1, 50);
+  assert.deepEqual(dueOf(state, customer, '2026-12'), { l: 3, bill: 270, paid: 150, due: 120 });
+});
+
+test('recording a delivery does not mutate the previous state', () => {
+  const before = createInitialState();
+  const after = recordDelivery(before, '2026-12-13', 1, true);
+  assert.deepEqual(before.log, {});
+  assert.equal(after.log['2026-12-13'][1], true);
+  assert.equal(recordDelivery(after, '2026-12-13', 1, false).log['2026-12-13'][1], false);
+});
+
+test('cost calculations match the default figures', () => {
+  const summary = costSummary(createInitialState().cost);
+  assert.equal(summary.fixed, 10000);
+  assert.equal(summary.profit, 14300);
+  assert.equal(summary.cows, 4);
+  assert.ok(Math.abs(summary.cpl - 10000 / 270) < 0.00001);
+});
+
+test('zero sales still account for fixed expenses', () => {
+  const state = createInitialState();
+  assert.equal(costSummary({ ...state.cost, liters: 0 }).profit, -10000);
+});
+
+test('customerHasHistory detects deliveries and payments', () => {
+  const base = createInitialState();
+  assert.equal(customerHasHistory(base, 1), false);
+  const withDelivery = recordDelivery(base, '2026-12-13', 1, true);
+  assert.equal(customerHasHistory(withDelivery, 1), true);
+});
+import { rupeesToPaise, paiseToRupees, litresToMl, mlToLitres, calculateDeliveryAmountPaise } from '../src/lib/money.ts';
+import { getBusinessDate } from '../src/lib/date.ts';
+
+test('money and quantity conversions use integer paise and millilitres', () => {
+  assert.equal(rupeesToPaise(90), 9000);
+  assert.equal(paiseToRupees(9000), 90);
+  assert.equal(litresToMl(1.5), 1500);
+  assert.equal(mlToLitres(1500), 1.5);
+  assert.equal(calculateDeliveryAmountPaise(1500, 9000), 13500);
+});
+
+test('getBusinessDate formats Asia/Kolkata date', () => {
+  const result = getBusinessDate(new Date('2026-12-13T00:30:00Z'));
+  assert.equal(result, '2026-12-13');
+});
+import { computeDailyDeliverySummary } from '../src/lib/summary.ts';
+
+test('computeDailyDeliverySummary calculates scheduled, delivered, pending, and completion %', () => {
+  const summary = computeDailyDeliverySummary(
+    '2026-12-14',
+    [
+      { _id: '1', area: 'Anna Nagar', dailyQuantityMl: 1000, bottleBalance: 2 },
+      { _id: '2', area: 'Anna Nagar', dailyQuantityMl: 1500, bottleBalance: 1 },
+    ],
+    [{ customerId: '1', status: 'delivered', quantityMl: 1000 }],
+  );
+  assert.equal(summary.totalScheduledLitres, 2.5);
+  assert.equal(summary.totalDeliveredLitres, 1);
+  assert.equal(summary.remainingLitres, 1.5);
+  assert.equal(summary.deliveredCount, 1);
+  assert.equal(summary.pendingCount, 1);
+  assert.equal(summary.completionPercentage, 50);
+  assert.equal(summary.totalBottlesHeld, 3);
+});
+import { computeCustomerMonthlyBilling } from '../src/lib/calculations/billing.ts';
+import { calculateCostAndGrowth } from '../src/lib/calculations/costs.ts';
+
+test('computeCustomerMonthlyBilling preserves mid-month price changes and excludes reversed payments', () => {
+  const deliveries = [
+    ...Array.from({ length: 10 }, () => ({ quantityMl: 1000, amountPaise: 9000, status: 'delivered' })),
+    ...Array.from({ length: 20 }, () => ({ quantityMl: 1000, amountPaise: 10000, status: 'delivered' })),
+    { quantityMl: 1000, amountPaise: 10000, status: 'pending' },
+  ];
+  const payments = [
+    { amountPaise: 150000, status: 'recorded' },
+    { amountPaise: 50000, status: 'reversed' },
+  ];
+  const res = computeCustomerMonthlyBilling(deliveries, payments);
+  assert.equal(res.totalDeliveredMl, 30000);
+  assert.equal(res.totalBilledPaise, 290000);
+  assert.equal(res.totalPaidPaise, 150000);
+  assert.equal(res.outstandingPaise, 140000);
+  assert.equal(res.creditPaise, 0);
+  assert.equal(res.paymentStatus, 'partially_paid');
+});
+
+test('calculateCostAndGrowth handles zero sales and default projections', () => {
+  const zeroSales = calculateCostAndGrowth({
+    feedPaise: 600000, labourPaise: 0, veterinaryPaise: 50000,
+    packagingPaise: 150000, transportPaise: 150000, otherPaise: 50000,
+    litresSoldPerDayMl: 0, sellingPricePerLitrePaise: 9000,
+    yieldPerCowPerDayMl: 8000, targetLitresPerDayMl: 30000,
+  });
+  assert.equal(zeroSales.monthlyCostPaise, 1000000);
+  assert.equal(zeroSales.costPerLitrePaise, null);
+  assert.equal(zeroSales.estimatedMonthlyProfitPaise, -1000000);
+  assert.equal(zeroSales.requiredCows, 4);
+});
+import { legacyDataSchema } from '../src/validators/legacy-data.validator.ts';
+
+test('legacyDataSchema validates and normalizes legacy backup payloads', () => {
+  const parsed = legacyDataSchema.parse({
+    c: [{ id: 1, name: 'Karthik', phone: '9876543210', area: 'Anna Nagar', qty: 1.5, price: 90, bottles: 2 }],
+    log: { '2026-12-13': { '1': true } },
+    paid: { '2026-12': { '1': 135 } },
+  });
+  assert.equal(parsed.c.length, 1);
+  assert.equal(parsed.c[0].bottles, 2);
+});
