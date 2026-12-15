@@ -1,7 +1,8 @@
 'use client';
 
-import { Save, TrendingUp } from 'lucide-react';
+import { Download, Save, TrendingUp } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { ReceiptScanner } from '@/components/expenses/ReceiptScanner';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -10,15 +11,29 @@ import { Input } from '@/components/ui/Input';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { StatCard } from '@/components/ui/StatCard';
 import { useMilkid } from '@/hooks/useMilkid';
+import { apiRequest } from '@/lib/api-client';
 import { calculateCostAndGrowth, type CostSettingsInput } from '@/lib/calculations/costs';
 import { inr } from '@/lib/milkid';
 import { litresToMl, mlToLitres, paiseToRupees, rupeesToPaise } from '@/lib/money';
+import { buildPdfBlob } from '@/lib/pdf';
 import { costService } from '@/services/cost.service';
+
+interface RecordedExpense {
+  _id: string;
+  vendorName: string;
+  receiptDate: string;
+  category: string;
+  amountPaise: number;
+  entrySource: 'manual' | 'voice' | 'receipt_scan';
+  notes?: string;
+}
 
 export function CostsView() {
   const { showToast } = useMilkid();
   const [form, setForm] = useState<CostSettingsInput | null>(null);
+  const [expenses, setExpenses] = useState<RecordedExpense[]>([]);
   const [dirty, setDirty] = useState(false);
+  const [receiptScannerEnabled, setReceiptScannerEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -27,7 +42,15 @@ export function CostsView() {
     setLoading(true);
     setError('');
     try {
-      const res = await costService.get();
+      const [res, expRes, aiStatus] = await Promise.all([
+        costService.get(),
+        apiRequest<{ items: RecordedExpense[] }>('/api/expenses'),
+        apiRequest<{ flags?: { receiptScannerEnabled: boolean } }>('/api/ai/status').catch(() => ({
+          flags: { receiptScannerEnabled: false },
+        })),
+      ]);
+      setExpenses(expRes.items);
+      setReceiptScannerEnabled(Boolean(aiStatus.flags?.receiptScannerEnabled));
       setForm({
         feedPaise: res.settings.feedPaise,
         labourPaise: res.settings.labourPaise,
@@ -118,10 +141,13 @@ export function CostsView() {
           <span className="text-xs font-semibold text-slate-500">
             {dirty ? '● Unsaved changes' : 'All changes saved'}
           </span>
-          <Button onClick={handleSave} disabled={saving || !dirty}>
-            <Save className="h-4 w-4" />
-            {saving ? 'Saving…' : 'Save Changes'}
-          </Button>
+          <div className="flex items-center gap-2">
+            {receiptScannerEnabled && <ReceiptScanner onSaved={loadCosts} />}
+            <Button onClick={handleSave} disabled={saving || !dirty}>
+              <Save className="h-4 w-4" />
+              {saving ? 'Saving…' : 'Save Changes'}
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -202,6 +228,64 @@ export function CostsView() {
               subtext="Assumes constant cost per litre"
             />
           </div>
+        </section>
+
+        <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+          <h2 className="mb-3 text-sm font-bold text-slate-900">
+            Recorded Expenses ({expenses.length})
+          </h2>
+          {!expenses.length ? (
+            <p className="text-xs text-slate-500">
+              No recorded expenses yet. Tap &ldquo;Scan Receipt&rdquo; above to add one.
+            </p>
+          ) : (
+            <div className="divide-y divide-stone-200">
+              {expenses.map(exp => (
+                <div key={exp._id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <div>
+                    <p className="font-bold text-slate-900">
+                      {exp.vendorName}
+                      <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {exp.category}
+                      </span>
+                    </p>
+                    <p className="text-slate-500">
+                      {exp.receiptDate} · {exp.entrySource.replace('_', ' ')}
+                      {exp.notes ? ` · ${exp.notes}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-slate-900">
+                      {inr(paiseToRupees(exp.amountPaise))}
+                    </span>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        const blob = buildPdfBlob('MILKID DAIRY - EXPENSE RECEIPT', [
+                          `Vendor   : ${exp.vendorName}`,
+                          `Date     : ${exp.receiptDate}`,
+                          `Category : ${exp.category}`,
+                          `Amount   : Rs.${paiseToRupees(exp.amountPaise)}`,
+                          `Source   : ${exp.entrySource.replace('_', ' ')}`,
+                          ...(exp.notes ? [`Notes    : ${exp.notes}`] : []),
+                        ]);
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `milkid-expense-${exp.receiptDate}.pdf`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        showToast('Expense receipt downloaded');
+                      }}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      PDF
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </>

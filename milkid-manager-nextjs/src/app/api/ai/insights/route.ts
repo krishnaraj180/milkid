@@ -1,7 +1,8 @@
 import { computeCustomerMonthlyBilling } from '@/lib/calculations/billing';
 import { getBusinessDate, getBusinessMonth } from '@/lib/date';
 import { connectToDatabase } from '@/lib/db';
-import { handleApiError } from '@/lib/api-errors';
+import { getFeatureFlags } from '@/lib/feature-flags';
+import { AppError, handleApiError } from '@/lib/api-errors';
 import { apiSuccess } from '@/lib/api-response';
 import { paiseToRupees } from '@/lib/money';
 import { requireAdmin } from '@/lib/require-admin';
@@ -16,6 +17,9 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     await requireAdmin();
+    if (!getFeatureFlags().aiInsightsEnabled) {
+      throw new AppError(403, 'FEATURE_DISABLED', 'AI Insights are disabled');
+    }
     await connectToDatabase();
 
     const today = getBusinessDate();

@@ -31,8 +31,22 @@ export function AIAssistant() {
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState<VoiceCommandResult | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
 
   const speech = useSpeechRecognition(30);
+
+  useEffect(() => {
+    apiRequest<{ enabled: boolean; flags?: { aiAssistantEnabled: boolean; voiceEnabled: boolean } }>('/api/ai/status')
+      .then(res => {
+        setAiEnabled(Boolean(res.flags?.aiAssistantEnabled ?? res.enabled));
+        setVoiceEnabled(Boolean(res.flags?.voiceEnabled));
+      })
+      .catch(() => {
+        setAiEnabled(false);
+        setVoiceEnabled(false);
+      });
+  }, []);
 
   useEffect(() => {
     if (speech.transcript) {
@@ -134,6 +148,8 @@ export function AIAssistant() {
     e.preventDefault();
     sendQuestion(input);
   }
+
+  if (!aiEnabled) return null;
 
   return (
     <>
@@ -277,7 +293,7 @@ export function AIAssistant() {
               onSubmit={handleSubmit}
               className="flex items-center gap-1.5 border-t border-stone-200 p-3"
             >
-              {speech.supported && (
+              {voiceEnabled && speech.supported && (
                 <button
                   type="button"
                   onClick={() =>
@@ -301,7 +317,7 @@ export function AIAssistant() {
                 onChange={e => setInput(e.target.value)}
                 disabled={loading}
               />
-              {input.trim() && (
+              {voiceEnabled && input.trim() && (
                 <Button
                   type="button"
                   variant="secondary"

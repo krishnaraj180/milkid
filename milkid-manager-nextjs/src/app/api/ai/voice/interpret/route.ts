@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { getAIConfig } from '@/lib/ai/config';
+import { getFeatureFlags } from '@/lib/feature-flags';
 import {
   extractedVoiceSchema,
   voiceInterpretRequestSchema,
@@ -79,6 +80,9 @@ async function extractWithAI(transcript: string, today: string) {
 export async function POST(request: NextRequest) {
   try {
     const admin = await requireAdmin();
+    if (!getFeatureFlags().voiceEnabled) {
+      throw new AppError(403, 'FEATURE_DISABLED', 'Voice entry is disabled');
+    }
     await connectToDatabase();
 
     let body: unknown;
