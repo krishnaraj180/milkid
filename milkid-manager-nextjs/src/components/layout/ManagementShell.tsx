@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { AIAssistant } from '@/components/ai/AIAssistant';
 import { MobileNavigation } from '@/components/layout/MobileNavigation';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { ConnectionStatus } from '@/components/shared/ConnectionStatus';
@@ -24,6 +25,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
         <main className="flex-1">{children}</main>
       </div>
       <MobileNavigation />
+      <AIAssistant />
       <Toast message={toast} />
     </div>
   );
