@@ -1,11 +1,14 @@
 'use client';
 
-import { Bot, Send, Trash2, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Bot, Check, Mic, MicOff, Send, Trash2, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { useMilkid } from '@/hooks/useMilkid';
+import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { apiRequest } from '@/lib/api-client';
 import type { AILanguage, BusinessAIResponse } from '@/lib/ai/types';
+import type { VoiceCommandResult } from '@/lib/ai/voice/types';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -20,11 +23,77 @@ const QUICK_QUESTIONS = [
 ];
 
 export function AIAssistant() {
+  const { showToast } = useMilkid();
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<AILanguage>('auto');
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
+  const [draft, setDraft] = useState<VoiceCommandResult | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+
+  const speech = useSpeechRecognition(30);
+
+  useEffect(() => {
+    if (speech.transcript) {
+      setInput(speech.transcript);
+    }
+  }, [speech.transcript]);
+
+  async function interpretVoiceAction(text: string) {
+    setLoading(true);
+    try {
+      const res = await apiRequest<VoiceCommandResult>('/api/ai/voice/interpret', {
+        method: 'POST',
+        body: JSON.stringify({ transcript: text, language }),
+      });
+      setDraft(res);
+      if (res.customerMatches.length === 1) {
+        setSelectedCustomerId(res.customerMatches[0].id);
+      } else {
+        setSelectedCustomerId('');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not interpret voice command');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleConfirmDraft() {
+    if (!draft?.draftId || loading) return;
+    setLoading(true);
+    try {
+      await apiRequest('/api/ai/actions/confirm', {
+        method: 'POST',
+        body: JSON.stringify({
+          draftId: draft.draftId,
+          customerId: selectedCustomerId || undefined,
+        }),
+      });
+      showToast('Record saved successfully');
+      setMessages(prev => [
+        ...prev,
+        { role: 'assistant', content: `Saved: ${draft.summaryText}` },
+      ]);
+      setDraft(null);
+      setInput('');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to save record');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCancelDraft() {
+    if (draft?.draftId) {
+      await apiRequest('/api/ai/actions/cancel', {
+        method: 'POST',
+        body: JSON.stringify({ draftId: draft.draftId }),
+      }).catch(() => {});
+    }
+    setDraft(null);
+  }
 
   async function sendQuestion(question: string) {
     const trimmed = question.trim();
@@ -165,18 +234,84 @@ export function AIAssistant() {
                   Thinking…
                 </div>
               )}
+              {draft && (
+                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
+                  <p className="font-bold text-emerald-900">Action Preview: {draft.summaryText}</p>
+                  {draft.customerMatches.length > 1 && (
+                    <select
+                      aria-label="Select matching customer"
+                      value={selectedCustomerId}
+                      onChange={e => setSelectedCustomerId(e.target.value)}
+                      className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                    >
+                      <option value="">Select customer…</option>
+                      {draft.customerMatches.map(m => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.customerCode}) {m.area ? `· ${m.area}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {draft.missingFields.length > 0 && (
+                    <p className="font-semibold text-amber-700">
+                      Missing: {draft.missingFields.join(', ')}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    {draft.requiresConfirmation && (
+                      <Button onClick={handleConfirmDraft} disabled={loading}>
+                        <Check className="h-3.5 w-3.5" />
+                        Confirm &amp; Save
+                      </Button>
+                    )}
+                    <Button variant="secondary" onClick={handleCancelDraft}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {speech.error && <p className="text-xs font-medium text-rose-600">{speech.error}</p>}
             </div>
 
             <form
               onSubmit={handleSubmit}
-              className="flex items-center gap-2 border-t border-stone-200 p-3"
+              className="flex items-center gap-1.5 border-t border-stone-200 p-3"
             >
+              {speech.supported && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    speech.listening
+                      ? speech.stop()
+                      : speech.start(language === 'ta' ? 'ta-IN' : 'en-IN')
+                  }
+                  aria-label={speech.listening ? 'Stop recording' : 'Start voice input'}
+                  className={`rounded-lg p-2 transition-colors ${
+                    speech.listening
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
+                  }`}
+                >
+                  {speech.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+              )}
               <Input
-                placeholder="Ask in English, Tamil, or Tanglish…"
+                placeholder="Ask or speak in English, Tamil, or Tanglish…"
                 value={input}
                 onChange={e => setInput(e.target.value)}
                 disabled={loading}
               />
+              {input.trim() && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={loading}
+                  onClick={() => interpretVoiceAction(input)}
+                  title="Prepare record from command"
+                >
+                  Draft
+                </Button>
+              )}
               <Button type="submit" disabled={loading || !input.trim()}>
                 <Send className="h-4 w-4" />
               </Button>
