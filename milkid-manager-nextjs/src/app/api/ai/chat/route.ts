@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { runMilkidAgent } from '@/lib/ai/agent';
 import { getAIConfig } from '@/lib/ai/config';
+import { getFeatureFlags } from '@/lib/feature-flags';
 import { AppError, handleApiError } from '@/lib/api-errors';
 import { apiSuccess } from '@/lib/api-response';
 import { connectToDatabase } from '@/lib/db';
@@ -31,6 +32,9 @@ const chatRequestSchema = z
 export async function POST(request: NextRequest) {
   try {
     const admin = await requireAdmin();
+    if (!getFeatureFlags().aiAssistantEnabled) {
+      throw new AppError(403, 'FEATURE_DISABLED', 'AI Assistant is disabled');
+    }
     const config = getAIConfig();
 
     const rate = checkRateLimit(

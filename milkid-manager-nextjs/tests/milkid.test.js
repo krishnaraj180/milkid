@@ -132,3 +132,86 @@ test('legacyDataSchema validates and normalizes legacy backup payloads', () => {
   assert.equal(parsed.c.length, 1);
   assert.equal(parsed.c[0].bottles, 2);
 });
+import { parseFeatureFlag, getFeatureFlags } from '../src/lib/feature-flags.ts';
+
+test('parseFeatureFlag only treats "true" as enabled and defaults to false', () => {
+  assert.equal(parseFeatureFlag(undefined), false);
+  assert.equal(parseFeatureFlag('false'), false);
+  assert.equal(parseFeatureFlag('FALSE'), false);
+  assert.equal(parseFeatureFlag('1'), false);
+  assert.equal(parseFeatureFlag('true'), true);
+  assert.equal(parseFeatureFlag(' TRUE '), true);
+});
+
+test('getFeatureFlags disables optional AI features by default', () => {
+  const flags = getFeatureFlags();
+  assert.equal(flags.forecastEnabled, false);
+});
+import { buildPdfBuffer } from '../src/lib/pdf.ts';
+import { detectFileMimeFromSignature } from '../src/lib/ai/receipts/schemas.ts';
+
+test('Final Phase 2: Billing Scenarios A-E (regular, half-litre, skipped, price change, variable qty)', () => {
+  // Scenario A: 30 x 1L @ Rs.60 = Rs.1,800
+  const scenA = computeCustomerMonthlyBilling(
+    Array.from({ length: 30 }, () => ({ quantityMl: 1000, amountPaise: 6000, status: 'delivered' })),
+    [],
+  );
+  assert.equal(scenA.totalBilledPaise, 180000);
+
+  // Scenario B: 30 x 500ml @ Rs.60 = Rs.900
+  const scenB = computeCustomerMonthlyBilling(
+    Array.from({ length: 30 }, () => ({ quantityMl: 500, amountPaise: 3000, status: 'delivered' })),
+    [],
+  );
+  assert.equal(scenB.totalBilledPaise, 90000);
+
+  // Scenario C: 27 delivered, 3 skipped @ Rs.60 = Rs.1,620
+  const scenC = computeCustomerMonthlyBilling(
+    [
+      ...Array.from({ length: 27 }, () => ({ quantityMl: 1000, amountPaise: 6000, status: 'delivered' })),
+      ...Array.from({ length: 3 }, () => ({ quantityMl: 1000, amountPaise: 6000, status: 'skipped' })),
+    ],
+    [],
+  );
+  assert.equal(scenC.totalBilledPaise, 162000);
+
+  // Scenario D: 15 @ Rs.60 + 15 @ Rs.65 = Rs.1,875
+  const scenD = computeCustomerMonthlyBilling(
+    [
+      ...Array.from({ length: 15 }, () => ({ quantityMl: 1000, amountPaise: 6000, status: 'delivered' })),
+      ...Array.from({ length: 15 }, () => ({ quantityMl: 1000, amountPaise: 6500, status: 'delivered' })),
+    ],
+    [
+      { amountPaise: 100000, status: 'recorded' },
+      { amountPaise: 50000, status: 'recorded' },
+    ],
+  );
+  assert.equal(scenD.totalBilledPaise, 187500);
+  assert.equal(scenD.totalPaidPaise, 150000);
+  assert.equal(scenD.outstandingPaise, 37500);
+
+  // Scenario E: 1L + 1.5L + 0.5L @ Rs.60 = Rs.180
+  const scenE = computeCustomerMonthlyBilling(
+    [
+      { quantityMl: 1000, amountPaise: 6000, status: 'delivered' },
+      { quantityMl: 1500, amountPaise: 9000, status: 'delivered' },
+      { quantityMl: 500, amountPaise: 3000, status: 'delivered' },
+    ],
+    [],
+  );
+  assert.equal(scenE.totalBilledPaise, 18000);
+});
+
+test('Final Phase 2: buildPdfBuffer generates valid PDF 1.4 structure', () => {
+  const buf = buildPdfBuffer('MILKID TEST REPORT', ['Customer: Test', 'Total: Rs.600']);
+  const text = buf.toString('utf8');
+  assert.ok(text.startsWith('%PDF-1.4'));
+  assert.ok(text.trimEnd().endsWith('%%EOF'));
+});
+
+test('Final Phase 2: detectFileMimeFromSignature rejects spoofed or invalid bytes', () => {
+  assert.equal(detectFileMimeFromSignature(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
+  assert.equal(detectFileMimeFromSignature(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), 'image/png');
+  assert.equal(detectFileMimeFromSignature(new Uint8Array([0x25, 0x50, 0x44, 0x46])), 'application/pdf');
+  assert.equal(detectFileMimeFromSignature(new Uint8Array([0x3c, 0x73, 0x63, 0x72])), null);
+});
