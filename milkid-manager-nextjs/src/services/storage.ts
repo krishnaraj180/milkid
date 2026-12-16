@@ -1,5 +1,5 @@
-import { createInitialState, normalizeState, STORAGE_KEY, THEME_STORAGE_KEY } from '@/lib/milkid';
-import type { MilkidState, StorageService, ThemeMode } from '@/types/milkid';
+import { createInitialState, normalizeState, STORAGE_KEY } from '@/lib/milkid';
+import type { MilkidState, StorageService } from '@/types/milkid';
 
 export const localStorageService: StorageService = {
   load(): MilkidState {
@@ -20,25 +20,6 @@ export const localStorageService: StorageService = {
       return true;
     } catch {
       return false;
-    }
-  },
-
-  loadTheme(): ThemeMode | null {
-    if (typeof window === 'undefined') return null;
-    try {
-      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-      return saved === 'dark' || saved === 'light' ? saved : null;
-    } catch {
-      return null;
-    }
-  },
-
-  saveTheme(theme: ThemeMode): void {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage errors for theme preference
     }
   },
 };
