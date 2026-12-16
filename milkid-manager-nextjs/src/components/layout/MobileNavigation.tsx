@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   IndianRupee,
   TrendingUp,
+  UserRound,
   Users,
 } from 'lucide-react';
 
@@ -14,6 +15,7 @@ const NAV_ITEMS = [
   { href: '/customers', label: 'Customers', icon: Users },
   { href: '/money', label: 'Money', icon: IndianRupee },
   { href: '/costs', label: 'Costs', icon: TrendingUp },
+  { href: '/account', label: 'Account', icon: UserRound },
 ] as const;
 
 export function MobileNavigation() {

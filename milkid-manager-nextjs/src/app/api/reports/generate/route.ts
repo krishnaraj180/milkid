@@ -7,13 +7,11 @@ import { connectToDatabase } from '@/lib/db';
 import { mlToLitres, paiseToRupees } from '@/lib/money';
 import { buildPdfBuffer } from '@/lib/pdf';
 import { requireAdmin } from '@/lib/require-admin';
-import { CommunicationSettings } from '@/models/CommunicationSettings';
 import { CostSettings } from '@/models/CostSettings';
 import { Customer } from '@/models/Customer';
 import { Delivery } from '@/models/Delivery';
 import { Payment } from '@/models/Payment';
-import { Report, type DeliveryChannelStatus } from '@/models/Report';
-import { sendOwnerEmail, sendOwnerWhatsApp } from '@/services/owner-delivery.service';
+import { Report } from '@/models/Report';
 import { generateReportSchema } from '@/validators/report.validator';
 
 export const runtime = 'nodejs';
@@ -94,34 +92,6 @@ export async function POST(request: NextRequest) {
     const reportId = `RPT-${Date.now()}`;
     const fileName = `milkid-${input.reportType}-${input.reportingPeriod}.pdf`;
 
-    const comm = await CommunicationSettings.findOne({ singletonKey: 'default' }).lean();
-
-    let emailStatus: DeliveryChannelStatus = 'disabled';
-    let emailMessageId: string | undefined;
-    if (comm?.emailEnabled && comm.email) {
-      const res = await sendOwnerEmail({
-        to: comm.email,
-        subject: `${title} — ${input.reportingPeriod}`,
-        fileName,
-        pdfBuffer,
-      });
-      emailStatus = res.status;
-      emailMessageId = res.messageId;
-    }
-
-    let whatsappStatus: DeliveryChannelStatus = 'disabled';
-    let whatsappMessageId: string | undefined;
-    if (comm?.whatsappEnabled && comm.whatsappNumber) {
-      const res = await sendOwnerWhatsApp({
-        to: comm.whatsappNumber,
-        fileName,
-        caption: `${title} (${input.reportingPeriod})`,
-        pdfBuffer,
-      });
-      whatsappStatus = res.status;
-      whatsappMessageId = res.messageId;
-    }
-
     const report = await Report.create({
       reportId,
       reportType: input.reportType,
@@ -132,10 +102,6 @@ export async function POST(request: NextRequest) {
       pdfBase64: pdfBuffer.toString('base64'),
       generatedBy: admin.id,
       generatedAt: new Date(),
-      emailDeliveryStatus: emailStatus,
-      whatsappDeliveryStatus: whatsappStatus,
-      emailMessageId,
-      whatsappMessageId,
       idempotencyKey: input.idempotencyKey,
     });
 

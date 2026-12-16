@@ -23,6 +23,10 @@
    - `MONGODB_URI=<your-production-atlas-srv-uri>`
    - `AUTH_SECRET=<32+-char-random-secret>`
    - `AUTH_URL=https://<your-render-or-custom-domain>`
+   - `RESEND_API_KEY=<your-resend-api-key>`
+   - `EMAIL_FROM=<verified-sender-address>`
+
+   Configure a verified sender/domain in Resend. These email settings power login-email verification and password-reset links.
 
 ## 4. Custom Domain & HTTPS
 1. Add your custom domain (e.g. `manager.milkid.in`) in Render → **Settings → Custom Domains**.

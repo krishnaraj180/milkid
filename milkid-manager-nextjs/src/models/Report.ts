@@ -6,13 +6,6 @@ export type ReportType =
   | 'customers'
   | 'costs';
 
-export type DeliveryChannelStatus =
-  | 'disabled'
-  | 'pending'
-  | 'accepted'
-  | 'delivered'
-  | 'failed';
-
 export interface IReport extends Document {
   reportId: string;
   reportType: ReportType;
@@ -23,10 +16,6 @@ export interface IReport extends Document {
   pdfBase64: string;
   generatedBy: Types.ObjectId;
   generatedAt: Date;
-  emailDeliveryStatus: DeliveryChannelStatus;
-  whatsappDeliveryStatus: DeliveryChannelStatus;
-  emailMessageId?: string;
-  whatsappMessageId?: string;
   idempotencyKey?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -47,18 +36,6 @@ const reportSchema = new Schema<IReport>(
     pdfBase64: { type: String, required: true, select: false },
     generatedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     generatedAt: { type: Date, required: true, default: Date.now },
-    emailDeliveryStatus: {
-      type: String,
-      enum: ['disabled', 'pending', 'accepted', 'delivered', 'failed'],
-      default: 'disabled',
-    },
-    whatsappDeliveryStatus: {
-      type: String,
-      enum: ['disabled', 'pending', 'accepted', 'delivered', 'failed'],
-      default: 'disabled',
-    },
-    emailMessageId: { type: String },
-    whatsappMessageId: { type: String },
     idempotencyKey: { type: String, unique: true, sparse: true },
   },
   { timestamps: true },
