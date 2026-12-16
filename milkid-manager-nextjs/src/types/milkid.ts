@@ -1,5 +1,3 @@
-export type ThemeMode = 'light' | 'dark';
-
 export interface Customer {
   id: number;
   name: string;
@@ -59,6 +57,4 @@ export interface MessageTemplate {
 export interface StorageService {
   load(): MilkidState;
   save(state: MilkidState): boolean;
-  loadTheme(): ThemeMode | null;
-  saveTheme(theme: ThemeMode): void;
 }

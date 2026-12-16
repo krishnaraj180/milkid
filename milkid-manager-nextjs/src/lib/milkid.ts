@@ -7,7 +7,6 @@ import type {
 } from '@/types/milkid';
 
 export const STORAGE_KEY = 'milkid';
-export const THEME_STORAGE_KEY = 'milkid_theme';
 export const BUSINESS_TIMEZONE = 'Asia/Kolkata';
 
 export function createInitialState(): MilkidState {

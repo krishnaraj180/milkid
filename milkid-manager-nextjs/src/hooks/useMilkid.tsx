@@ -17,7 +17,7 @@ import {
   recordPayment,
 } from '@/lib/milkid';
 import { localStorageService } from '@/services/storage';
-import type { CostSettings, Customer, MilkidState, ThemeMode } from '@/types/milkid';
+import type { CostSettings, Customer, MilkidState } from '@/types/milkid';
 
 export interface NewCustomerInput {
   name: string;
@@ -31,10 +31,8 @@ interface MilkidContextValue {
   state: MilkidState | null;
   date: string;
   month: string;
-  theme: ThemeMode;
   storageError: boolean;
   toast: string;
-  toggleTheme: () => void;
   showToast: (message: string) => void;
   addCustomer: (input: NewCustomerInput) => void;
   removeCustomer: (id: number) => 'deleted' | 'deactivated';
@@ -51,7 +49,6 @@ const MilkidContext = createContext<MilkidContextValue | null>(null);
 export function MilkidProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<MilkidState | null>(null);
   const [date, setDate] = useState<string>('');
-  const [theme, setTheme] = useState<ThemeMode>('light');
   const [storageError, setStorageError] = useState<boolean>(false);
   const [toast, setToast] = useState<string>('');
   const initialized = useRef(false);
@@ -68,15 +65,6 @@ export function MilkidProvider({ children }: { children: ReactNode }) {
     setState(loaded);
     setDate(day());
 
-    const savedTheme = localStorageService.loadTheme();
-    if (savedTheme) {
-      setTheme(savedTheme);
-      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
-    } else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-      setTheme('dark');
-      document.documentElement.classList.add('dark');
-    }
-
     initialized.current = true;
 
     const timer = window.setInterval(() => setDate(day()), 30_000);
@@ -88,15 +76,6 @@ export function MilkidProvider({ children }: { children: ReactNode }) {
     const ok = localStorageService.save(state);
     setStorageError(!ok);
   }, [state]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme(prev => {
-      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
-      document.documentElement.classList.toggle('dark', next === 'dark');
-      localStorageService.saveTheme(next);
-      return next;
-    });
-  }, []);
 
   const addCustomer = useCallback(
     (input: NewCustomerInput) => {
@@ -214,10 +193,8 @@ export function MilkidProvider({ children }: { children: ReactNode }) {
         state,
         date,
         month,
-        theme,
         storageError,
         toast,
-        toggleTheme,
         showToast,
         addCustomer,
         removeCustomer,

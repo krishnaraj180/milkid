@@ -181,7 +181,7 @@ export function AIAssistant() {
               </div>
               <div className="flex items-center gap-2">
                 <select
-                  aria-label="Response language"
+                  aria-label="Assistant and voice language"
                   value={language}
                   onChange={e => setLanguage(e.target.value as AILanguage)}
                   className="rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-xs font-semibold text-slate-700"
@@ -286,6 +286,11 @@ export function AIAssistant() {
                   </div>
                 </div>
               )}
+              {voiceEnabled && !speech.supported && (
+                <p className="text-xs text-amber-700">
+                  Voice input is not supported in this browser. Try Chrome or Edge.
+                </p>
+              )}
               {speech.error && <p className="text-xs font-medium text-rose-600">{speech.error}</p>}
             </div>
 
@@ -293,20 +298,28 @@ export function AIAssistant() {
               onSubmit={handleSubmit}
               className="flex items-center gap-1.5 border-t border-stone-200 p-3"
             >
-              {voiceEnabled && speech.supported && (
+              {voiceEnabled && (
                 <button
                   type="button"
+                  disabled={!speech.supported}
                   onClick={() =>
                     speech.listening
                       ? speech.stop()
-                      : speech.start(language === 'ta' ? 'ta-IN' : 'en-IN')
+                      : speech.start(language === 'en' ? 'en-IN' : 'ta-IN')
                   }
-                  aria-label={speech.listening ? 'Stop recording' : 'Start voice input'}
+                  aria-label={
+                    speech.supported
+                      ? speech.listening
+                        ? 'Stop recording'
+                        : 'Start voice input'
+                      : 'Voice input unavailable in this browser'
+                  }
+                  title={speech.supported ? 'Start voice input' : 'Voice input unavailable in this browser'}
                   className={`rounded-lg p-2 transition-colors ${
                     speech.listening
                       ? 'bg-rose-600 text-white'
                       : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
-                  }`}
+                  } disabled:cursor-not-allowed disabled:opacity-50`}
                 >
                   {speech.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
                 </button>

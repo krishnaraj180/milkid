@@ -1,10 +1,16 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 html,
 body {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
+}
+
+html {
+  color-scheme: light;
 }
 
 body {
