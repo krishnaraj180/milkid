@@ -9,6 +9,7 @@ import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import Link from 'next/link';
 import { loginSchema, type LoginInput } from '@/validators/auth.validator';
 
 function getSafeCallbackUrl(raw: string | null): string {
@@ -107,6 +108,11 @@ export function LoginForm() {
         <Lock className="h-4 w-4" />
         {isSubmitting ? 'Signing in…' : 'Sign in'}
       </Button>
+      <div className="text-center">
+        <Link href="/forgot-password" className="text-xs font-semibold text-emerald-700 hover:underline">
+          Forgot password?
+        </Link>
+      </div>
     </form>
   );
 }

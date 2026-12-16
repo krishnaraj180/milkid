@@ -12,6 +12,7 @@ Internal dairy business management system built with **Next.js App Router**, **T
    - `MONGODB_URI`: MongoDB Atlas SRV connection string. URL-encode special characters in the database password.
    - `AUTH_SECRET`: 32+ character random secret (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
    - `APP_TIMEZONE`: `Asia/Kolkata`
+   - `AUTH_URL`, `RESEND_API_KEY`, and `EMAIL_FROM` to enable password reset and login-email confirmation through Resend.
 3. Create the administrator account:
    ```bash
    npm run create-admin

@@ -1,6 +1,6 @@
 'use client';
 
-import { Download, History, IndianRupee, MessageCircle, Search, Wallet } from 'lucide-react';
+import { Download, History, IndianRupee, Search, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -276,11 +276,6 @@ export function MoneyView() {
           <div className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white px-4 py-2 shadow-xs">
             {items.map(row => {
               const badge = STATUS_LABELS[row.paymentStatus];
-              const cleanPhone = row.phone.replace(/\D/g, '');
-              const hasPhone = cleanPhone.length === 10;
-              const waText = encodeURIComponent(
-                `Hello ${row.name},\n\nYour Milkid milk bill for ${month} is ${inr(paiseToRupees(row.totalBilledPaise))}.\n\nAmount paid: ${inr(paiseToRupees(row.totalPaidPaise))}\nOutstanding balance: ${inr(paiseToRupees(row.outstandingPaise))}\n\nKindly complete the pending payment. Thank you!`,
-              );
 
               function handleDownloadPdf() {
     if (!summary) return;
@@ -359,17 +354,6 @@ export function MoneyView() {
                       <History className="h-3.5 w-3.5" />
                       History
                     </Button>
-                    {hasPhone && row.outstandingPaise > 0 && (
-                      <a
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        href={`https://wa.me/91${cleanPhone}?text=${waText}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        Remind
-                      </a>
-                    )}
                   </div>
                 </div>
               );

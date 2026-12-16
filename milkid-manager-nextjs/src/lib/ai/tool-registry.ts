@@ -182,7 +182,7 @@ export const AI_TOOL_REGISTRY: Record<string, AIToolDefinition> = {
 
   getReportHistory: {
     name: 'getReportHistory',
-    description: 'Get the latest generated PDF reports and their email/WhatsApp delivery status.',
+    description: 'Get the latest generated PDF reports.',
     parameters: { type: 'object', properties: {} },
     schema: z.object({}),
     async execute() {
@@ -192,8 +192,6 @@ export const AI_TOOL_REGISTRY: Record<string, AIToolDefinition> = {
           reportId: r.reportId,
           reportType: r.reportType,
           reportingPeriod: r.reportingPeriod,
-          emailStatus: r.emailDeliveryStatus,
-          whatsappStatus: r.whatsappDeliveryStatus,
           generatedAt: r.generatedAt,
         })),
       };
