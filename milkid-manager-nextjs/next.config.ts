@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    '/api/reports/generate': ['./public/fonts/*.woff'],
+  },
   experimental: {
     turbopackPluginRuntimeStrategy: 'workerThreads',
   },

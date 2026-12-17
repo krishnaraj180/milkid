@@ -5,7 +5,7 @@ import { apiSuccess } from '@/lib/api-response';
 import { getBusinessDate } from '@/lib/date';
 import { connectToDatabase } from '@/lib/db';
 import { mlToLitres, paiseToRupees } from '@/lib/money';
-import { buildPdfBuffer } from '@/lib/pdf';
+import { buildPdfBuffer } from '@/lib/pdf-server';
 import { requireAdmin } from '@/lib/require-admin';
 import { CostSettings } from '@/models/CostSettings';
 import { Customer } from '@/models/Customer';
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
       lines.push(`Total Customers: ${customers.length}`, '---');
       for (const c of customers) {
         lines.push(
-          `${c.customerCode} | ${c.name} | ${c.area || '-'} | ${mlToLitres(c.dailyQuantityMl)}L | Rs.${paiseToRupees(c.pricePerLitrePaise)} | Bottles:${c.bottleBalance}`,
+          `${c.customerCode} | ${c.name} | ${c.area || '-'} | ${mlToLitres(c.dailyQuantityMl)}L | ₹${paiseToRupees(c.pricePerLitrePaise)} | Bottles:${c.bottleBalance}`,
         );
       }
     } else if (input.reportType === 'daily_deliveries') {
@@ -55,9 +55,9 @@ export async function POST(request: NextRequest) {
       const deliveries = await Delivery.find({ deliveryDate: input.reportingPeriod }).lean();
       const totalMl = deliveries.reduce((s, d) => s + (d.status === 'delivered' ? d.quantityMl : 0), 0);
       const totalPaise = deliveries.reduce((s, d) => s + (d.status === 'delivered' ? d.amountPaise : 0), 0);
-      lines.push(`Delivered Litres: ${mlToLitres(totalMl)}L | Revenue: Rs.${paiseToRupees(totalPaise)}`, '---');
+      lines.push(`Delivered Litres: ${mlToLitres(totalMl)}L | Revenue: ₹${paiseToRupees(totalPaise)}`, '---');
       for (const d of deliveries) {
-        lines.push(`Customer ${d.customerId} | ${d.status} | ${mlToLitres(d.quantityMl)}L | Rs.${paiseToRupees(d.amountPaise)}`);
+        lines.push(`Customer ${d.customerId} | ${d.status} | ${mlToLitres(d.quantityMl)}L | ₹${paiseToRupees(d.amountPaise)}`);
       }
     } else if (input.reportType === 'monthly_billing') {
       title = `Milkid Manager - Monthly Billing (${input.reportingPeriod})`;
@@ -68,26 +68,26 @@ export async function POST(request: NextRequest) {
       const billed = deliveries.reduce((s, d) => s + d.amountPaise, 0);
       const paid = payments.reduce((s, p) => s + p.amountPaise, 0);
       lines.push(
-        `Total Billed: Rs.${paiseToRupees(billed)}`,
-        `Total Collected: Rs.${paiseToRupees(paid)}`,
-        `Outstanding: Rs.${paiseToRupees(Math.max(0, billed - paid))}`,
+        `Total Billed: ₹${paiseToRupees(billed)}`,
+        `Total Collected: ₹${paiseToRupees(paid)}`,
+        `Outstanding: ₹${paiseToRupees(Math.max(0, billed - paid))}`,
       );
     } else if (input.reportType === 'costs') {
       title = 'Milkid Manager - Operating Cost Summary';
       const cost = await CostSettings.findOne({ singletonKey: 'default' }).lean();
       if (cost) {
         lines.push(
-          `Feed: Rs.${paiseToRupees(cost.feedPaise)}`,
-          `Labour: Rs.${paiseToRupees(cost.labourPaise)}`,
-          `Vet: Rs.${paiseToRupees(cost.veterinaryPaise)}`,
-          `Packaging: Rs.${paiseToRupees(cost.packagingPaise)}`,
-          `Transport: Rs.${paiseToRupees(cost.transportPaise)}`,
-          `Other: Rs.${paiseToRupees(cost.otherPaise)}`,
+          `Feed: ₹${paiseToRupees(cost.feedPaise)}`,
+          `Labour: ₹${paiseToRupees(cost.labourPaise)}`,
+          `Vet: ₹${paiseToRupees(cost.veterinaryPaise)}`,
+          `Packaging: ₹${paiseToRupees(cost.packagingPaise)}`,
+          `Transport: ₹${paiseToRupees(cost.transportPaise)}`,
+          `Other: ₹${paiseToRupees(cost.otherPaise)}`,
         );
       }
     }
 
-    const pdfBuffer = buildPdfBuffer(title, lines);
+    const pdfBuffer = await buildPdfBuffer(title, lines);
     const fileChecksum = crypto.createHash('sha256').update(pdfBuffer).digest('hex');
     const reportId = `RPT-${Date.now()}`;
     const fileName = `milkid-${input.reportType}-${input.reportingPeriod}.pdf`;

@@ -1,5 +1,7 @@
 # Milkid Manager Production Audit
 
+> Historical Phase 2 snapshot. The Tamil/₹ PDF font limitation identified below was corrected in the Phase 4 local worktree and covered by automated Unicode-map tests. This later correction has not been deployed or visually accepted by the client.
+
 ## Scope and safety
 
 This audit is based on the checked-out source and local validation only. No production credentials, environment-variable values, MongoDB data, or Vercel settings were read. No production login, database write, backup, restore, or deployment was attempted. Existing customer and financial records were not modified.

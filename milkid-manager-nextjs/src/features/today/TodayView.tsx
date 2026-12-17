@@ -167,7 +167,7 @@ export function TodayView() {
   );
   const weeklyRevenuePaise = weeklySummaries.reduce((sum, d) => sum + d.revenuePaise, 0);
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
     let title = '';
     let fileName = '';
     let lines: string[] = [];
@@ -176,7 +176,7 @@ export function TodayView() {
       title = `Milkid Manager - Daily Report (${selectedDate})`;
       fileName = `milkid-daily-${selectedDate}.pdf`;
       lines = [
-        `Scheduled: ${summary.totalScheduledLitres}L | Delivered: ${summary.totalDeliveredLitres}L | Revenue: Rs.${paiseToRupees(dailyRevenuePaise)}`,
+        `Scheduled: ${summary.totalScheduledLitres}L | Delivered: ${summary.totalDeliveredLitres}L | Revenue: ₹${paiseToRupees(dailyRevenuePaise)}`,
         `Stops: ${summary.deliveredCount}/${summary.totalCustomers} (${summary.completionPercentage}%)`,
         '------------------------------------------------------------------------',
         'Customer | Area | Litres | Status | Bottles',
@@ -189,12 +189,12 @@ export function TodayView() {
       title = `Milkid Manager - Weekly Report (Week of ${selectedDate})`;
       fileName = `milkid-weekly-${selectedDate}.pdf`;
       lines = [
-        `Weekly Revenue: Rs.${paiseToRupees(weeklyRevenuePaise)} | Delivered: ${weeklySummaries.reduce((s, d) => s + d.totalDeliveredLitres, 0)}L`,
+        `Weekly Revenue: ₹${paiseToRupees(weeklyRevenuePaise)} | Delivered: ${weeklySummaries.reduce((s, d) => s + d.totalDeliveredLitres, 0)}L`,
         '------------------------------------------------------------------------',
         'Date | Stops | Delivered | Revenue',
         ...weeklySummaries.map(
           d =>
-            `${d.date} | ${d.deliveredCount}/${d.totalCustomers} | ${d.totalDeliveredLitres}L | Rs.${paiseToRupees(d.revenuePaise)}`,
+            `${d.date} | ${d.deliveredCount}/${d.totalCustomers} | ${d.totalDeliveredLitres}L | ₹${paiseToRupees(d.revenuePaise)}`,
         ),
       ];
     } else if (period === 'monthly' && monthlySummary) {
@@ -202,22 +202,26 @@ export function TodayView() {
       fileName = `milkid-monthly-${monthlySummary.billingMonth}.pdf`;
       lines = [
         `Delivered Milk: ${mlToLitres(monthlySummary.totalDeliveredMl)}L`,
-        `Monthly Revenue (Billed): Rs.${paiseToRupees(monthlySummary.totalBilledPaise)}`,
-        `Collected: Rs.${paiseToRupees(monthlySummary.totalPaidPaise)}`,
-        `Outstanding: Rs.${paiseToRupees(monthlySummary.totalOutstandingPaise)}`,
+        `Monthly Revenue (Billed): ₹${paiseToRupees(monthlySummary.totalBilledPaise)}`,
+        `Collected: ₹${paiseToRupees(monthlySummary.totalPaidPaise)}`,
+        `Outstanding: ₹${paiseToRupees(monthlySummary.totalOutstandingPaise)}`,
       ];
     } else {
       return;
     }
 
-    const blob = buildPdfBlob(title, lines);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Downloaded ${fileName}`);
+    try {
+      const blob = await buildPdfBlob(title, lines);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Downloaded ${fileName}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to generate PDF');
+    }
   }
 
   return (
@@ -393,65 +397,6 @@ export function TodayView() {
                     (sum, i) => sum + mlToLitres(i.customer.dailyQuantityMl),
                     0,
                   );
-                  const dailyRevenuePaise = items.reduce(
-    (sum, i) => sum + (i.status === 'delivered' ? i.delivery?.amountPaise ?? 0 : 0),
-    0,
-  );
-  const weeklyRevenuePaise = weeklySummaries.reduce((sum, d) => sum + d.revenuePaise, 0);
-
-  function handleDownloadPdf() {
-    let title = '';
-    let fileName = '';
-    let lines: string[] = [];
-
-    if (period === 'daily' && summary) {
-      title = `Milkid Manager - Daily Report (${selectedDate})`;
-      fileName = `milkid-daily-${selectedDate}.pdf`;
-      lines = [
-        `Scheduled: ${summary.totalScheduledLitres}L | Delivered: ${summary.totalDeliveredLitres}L | Revenue: Rs.${paiseToRupees(dailyRevenuePaise)}`,
-        `Stops: ${summary.deliveredCount}/${summary.totalCustomers} (${summary.completionPercentage}%)`,
-        '------------------------------------------------------------------------',
-        'Customer | Area | Litres | Status | Bottles',
-        ...items.map(
-          i =>
-            `${i.customer.name} | ${i.customer.area || '-'} | ${mlToLitres(i.customer.dailyQuantityMl)}L | ${i.status} | ${i.customer.bottleBalance}`,
-        ),
-      ];
-    } else if (period === 'weekly' && weeklySummaries.length) {
-      title = `Milkid Manager - Weekly Report (Week of ${selectedDate})`;
-      fileName = `milkid-weekly-${selectedDate}.pdf`;
-      lines = [
-        `Weekly Revenue: Rs.${paiseToRupees(weeklyRevenuePaise)} | Delivered: ${weeklySummaries.reduce((s, d) => s + d.totalDeliveredLitres, 0)}L`,
-        '------------------------------------------------------------------------',
-        'Date | Stops | Delivered | Revenue',
-        ...weeklySummaries.map(
-          d =>
-            `${d.date} | ${d.deliveredCount}/${d.totalCustomers} | ${d.totalDeliveredLitres}L | Rs.${paiseToRupees(d.revenuePaise)}`,
-        ),
-      ];
-    } else if (period === 'monthly' && monthlySummary) {
-      title = `Milkid Manager - Monthly Report (${monthlySummary.billingMonth})`;
-      fileName = `milkid-monthly-${monthlySummary.billingMonth}.pdf`;
-      lines = [
-        `Delivered Milk: ${mlToLitres(monthlySummary.totalDeliveredMl)}L`,
-        `Monthly Revenue (Billed): Rs.${paiseToRupees(monthlySummary.totalBilledPaise)}`,
-        `Collected: Rs.${paiseToRupees(monthlySummary.totalPaidPaise)}`,
-        `Outstanding: Rs.${paiseToRupees(monthlySummary.totalOutstandingPaise)}`,
-      ];
-    } else {
-      return;
-    }
-
-    const blob = buildPdfBlob(title, lines);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Downloaded ${fileName}`);
-  }
-
   return (
                     <section key={area} className="space-y-2">
                       <div className="flex items-center justify-between px-1">
@@ -466,65 +411,6 @@ export function TodayView() {
                         {stops.map(({ customer, status }) => {
                           const delivered = status === 'delivered';
                           const busy = !!pendingIds[customer._id];
-                          const dailyRevenuePaise = items.reduce(
-    (sum, i) => sum + (i.status === 'delivered' ? i.delivery?.amountPaise ?? 0 : 0),
-    0,
-  );
-  const weeklyRevenuePaise = weeklySummaries.reduce((sum, d) => sum + d.revenuePaise, 0);
-
-  function handleDownloadPdf() {
-    let title = '';
-    let fileName = '';
-    let lines: string[] = [];
-
-    if (period === 'daily' && summary) {
-      title = `Milkid Manager - Daily Report (${selectedDate})`;
-      fileName = `milkid-daily-${selectedDate}.pdf`;
-      lines = [
-        `Scheduled: ${summary.totalScheduledLitres}L | Delivered: ${summary.totalDeliveredLitres}L | Revenue: Rs.${paiseToRupees(dailyRevenuePaise)}`,
-        `Stops: ${summary.deliveredCount}/${summary.totalCustomers} (${summary.completionPercentage}%)`,
-        '------------------------------------------------------------------------',
-        'Customer | Area | Litres | Status | Bottles',
-        ...items.map(
-          i =>
-            `${i.customer.name} | ${i.customer.area || '-'} | ${mlToLitres(i.customer.dailyQuantityMl)}L | ${i.status} | ${i.customer.bottleBalance}`,
-        ),
-      ];
-    } else if (period === 'weekly' && weeklySummaries.length) {
-      title = `Milkid Manager - Weekly Report (Week of ${selectedDate})`;
-      fileName = `milkid-weekly-${selectedDate}.pdf`;
-      lines = [
-        `Weekly Revenue: Rs.${paiseToRupees(weeklyRevenuePaise)} | Delivered: ${weeklySummaries.reduce((s, d) => s + d.totalDeliveredLitres, 0)}L`,
-        '------------------------------------------------------------------------',
-        'Date | Stops | Delivered | Revenue',
-        ...weeklySummaries.map(
-          d =>
-            `${d.date} | ${d.deliveredCount}/${d.totalCustomers} | ${d.totalDeliveredLitres}L | Rs.${paiseToRupees(d.revenuePaise)}`,
-        ),
-      ];
-    } else if (period === 'monthly' && monthlySummary) {
-      title = `Milkid Manager - Monthly Report (${monthlySummary.billingMonth})`;
-      fileName = `milkid-monthly-${monthlySummary.billingMonth}.pdf`;
-      lines = [
-        `Delivered Milk: ${mlToLitres(monthlySummary.totalDeliveredMl)}L`,
-        `Monthly Revenue (Billed): Rs.${paiseToRupees(monthlySummary.totalBilledPaise)}`,
-        `Collected: Rs.${paiseToRupees(monthlySummary.totalPaidPaise)}`,
-        `Outstanding: Rs.${paiseToRupees(monthlySummary.totalOutstandingPaise)}`,
-      ];
-    } else {
-      return;
-    }
-
-    const blob = buildPdfBlob(title, lines);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Downloaded ${fileName}`);
-  }
-
   return (
                             <div
                               key={customer._id}

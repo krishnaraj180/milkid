@@ -21,6 +21,13 @@ There is no account-security settings page. Contact the system administrator for
 - Choose **Add Expense** to record an actual expense manually. If receipt scanning is enabled by the administrator, the same form also offers optional receipt upload and extraction. Always review extracted details before saving.
 - Actual recorded expenses are listed separately from estimated costs and profit.
 
+## Add a home-screen shortcut
+
+- **Android:** Open the site in Chrome, open the menu, then choose **Add to Home screen**.
+- **iPhone:** Open the site in Safari, tap **Share**, then choose **Add to Home Screen**.
+
+This adds a browser shortcut only. The application has no verified offline mode; changes cannot be saved while offline.
+
 ## Tamil quick guide / தமிழ் வழிகாட்டி
 
 - **Today / இன்று:** பால் விநியோகத்தைப் பார்த்து வழங்கியதை பதிவு செய்யுங்கள்.

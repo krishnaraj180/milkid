@@ -8,7 +8,7 @@ The source-level unit tests, TypeScript check, local production build, productio
 
 ## Evidence completed
 
-- 31 unit/schema tests passed; TypeScript and production build passed.
+- 33 unit/schema tests passed in the latest local run; TypeScript and production build passed.
 - `npm audit --omit=dev` reported zero vulnerabilities.
 - Public authentication pages passed 28 simulated page/viewport checks without horizontal overflow.
 - Reviewed code paths for MongoDB-backed bcrypt credentials, session-version checks, input validation, optional AI feature gating, and business calculations.
@@ -28,7 +28,7 @@ The source-level unit tests, TypeScript check, local production build, productio
 
 - No lint script exists in `package.json`.
 - No before/after performance benchmark or production latency baseline is available.
-- Tamil text is unsupported in generated PDFs.
+- Unicode PDF font embedding is implemented locally and automated font-map checks pass; visual output and the deployed production version have not been verified.
 - Test actual deployed email/password-reset configuration without exposing credentials or logging tokens.
 
 No changes were deployed or committed as part of this phase.

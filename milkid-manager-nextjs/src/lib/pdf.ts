@@ -1,86 +1,172 @@
-const BODY_LINES_PER_PAGE = 46;
-const MAX_LINE_LENGTH = 86;
+import 'regenerator-runtime/runtime';
+import fontkit from '@pdf-lib/fontkit';
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 
-function escapePdfText(text: string): string {
-  return text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+const BODY_LINES_PER_PAGE = 46;
+const PAGE_WIDTH = 612;
+const PAGE_HEIGHT = 792;
+const TEXT_WIDTH = 512;
+const FONT_FILES = {
+  latin: '/fonts/noto-sans-latin-400-normal.woff',
+  latinExt: '/fonts/noto-sans-latin-ext-400-normal.woff',
+  tamil: '/fonts/noto-sans-tamil-tamil-400-normal.woff',
+} as const;
+
+export interface PdfFontBytes {
+  latin: Uint8Array;
+  latinExt: Uint8Array;
+  tamil: Uint8Array;
 }
 
-function wrapPdfLine(value: string): string[] {
-  const text = String(value).replace(/[^\x20-\x7E]/g, ' ');
-  if (text.length <= MAX_LINE_LENGTH) return [text];
+interface FontFace {
+  font: PDFFont;
+  characters: Set<number>;
+}
 
-  const wrapped: string[] = [];
-  let remaining = text;
-  while (remaining.length > MAX_LINE_LENGTH) {
-    let breakAt = remaining.lastIndexOf(' ', MAX_LINE_LENGTH);
-    if (breakAt <= 0) breakAt = MAX_LINE_LENGTH;
-    wrapped.push(remaining.slice(0, breakAt));
-    remaining = remaining.slice(breakAt).trimStart();
+interface FontRun {
+  font: PDFFont;
+  text: string;
+}
+
+async function loadBrowserFonts(): Promise<PdfFontBytes> {
+  const loadFont = async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error('Unable to load PDF fonts. Check the connection and try again.');
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  const [latin, latinExt, tamil] = await Promise.all([
+    loadFont(FONT_FILES.latin),
+    loadFont(FONT_FILES.latinExt),
+    loadFont(FONT_FILES.tamil),
+  ]);
+  return { latin, latinExt, tamil };
+}
+
+function createFontRuns(text: string, faces: FontFace[]): FontRun[] {
+  const runs: FontRun[] = [];
+
+  for (const character of Array.from(text)) {
+    const codePoint = character.codePointAt(0)!;
+    const face = faces.find(candidate => candidate.characters.has(codePoint));
+    if (!face) {
+      throw new Error(`The PDF fonts do not support character U+${codePoint.toString(16).toUpperCase()}.`);
+    }
+
+    const lastRun = runs[runs.length - 1];
+    if (lastRun?.font === face.font) {
+      lastRun.text += character;
+    } else {
+      runs.push({ font: face.font, text: character });
+    }
   }
-  if (remaining) wrapped.push(remaining);
+
+  return runs;
+}
+
+function measureText(text: string, size: number, faces: FontFace[]): number {
+  return createFontRuns(text, faces).reduce(
+    (width, run) => width + run.font.widthOfTextAtSize(run.text, size),
+    0,
+  );
+}
+
+function wrapPdfLine(value: string, size: number, faces: FontFace[]): string[] {
+  const chunks = String(value).split(/(\s+)/u);
+  const wrapped: string[] = [];
+  let current = '';
+
+  for (const chunk of chunks) {
+    if (measureText(current + chunk, size, faces) <= TEXT_WIDTH) {
+      current += chunk;
+      continue;
+    }
+
+    if (current) wrapped.push(current.trimEnd());
+    current = '';
+    const token = chunk.trimStart();
+    let segment = '';
+    for (const character of Array.from(token)) {
+      if (segment && measureText(segment + character, size, faces) > TEXT_WIDTH) {
+        wrapped.push(segment);
+        segment = character;
+      } else {
+        segment += character;
+      }
+    }
+    current = segment;
+  }
+
+  if (current || !wrapped.length) wrapped.push(current);
   return wrapped;
 }
 
-function createPdfDocument(title: string, lines: string[]): string {
-  const wrappedLines = lines.flatMap(wrapPdfLine);
+export async function createPdfBytes(
+  title: string,
+  lines: string[],
+  fontBytes: PdfFontBytes,
+): Promise<Uint8Array> {
+  const document = await PDFDocument.create();
+  document.registerFontkit(fontkit);
+
+  const sources = [fontBytes.latin, fontBytes.latinExt, fontBytes.tamil];
+  const [latin, latinExt, tamil] = await Promise.all(
+    sources.map(bytes => document.embedFont(bytes, { subset: true })),
+  );
+  const faces: FontFace[] = [
+    { font: latin, characters: new Set(fontkit.create(fontBytes.latin).characterSet) },
+    { font: latinExt, characters: new Set(fontkit.create(fontBytes.latinExt).characterSet) },
+    { font: tamil, characters: new Set(fontkit.create(fontBytes.tamil).characterSet) },
+  ];
+
+  const titleLines = wrapPdfLine(title, 14, faces);
+  const bodyLines = lines.flatMap(line =>
+    String(line)
+      .split(/\r?\n/u)
+      .flatMap(value => wrapPdfLine(value, 10, faces)),
+  );
   const pages: string[][] = [];
-  for (let i = 0; i < wrappedLines.length; i += BODY_LINES_PER_PAGE) {
-    pages.push(wrappedLines.slice(i, i + BODY_LINES_PER_PAGE));
+  for (let i = 0; i < bodyLines.length; i += BODY_LINES_PER_PAGE) {
+    pages.push(bodyLines.slice(i, i + BODY_LINES_PER_PAGE));
   }
   if (!pages.length) pages.push([]);
 
-  const pageIds = pages.map((_, index) => 4 + index * 2);
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>',
-  ];
-
-  pages.forEach((pageLines, index) => {
-    const pageId = pageIds[index];
-    const contentId = pageId + 1;
-    const streamLines = [
-      'BT',
-      '/F1 14 Tf',
-      '50 770 Td',
-      `(${escapePdfText(String(title).replace(/[^\x20-\x7E]/g, ' '))}) Tj`,
-      '/F1 10 Tf',
-      '0 -22 Td',
-    ];
-
-    for (const line of pageLines) {
-      streamLines.push(`(${escapePdfText(line)}) Tj`);
-      streamLines.push('0 -15 Td');
+  for (const pageLines of pages) {
+    const page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+    let titleY = 748;
+    for (const line of titleLines) {
+      drawText(page, line, 50, titleY, 14, faces);
+      titleY -= 18;
     }
-    streamLines.push('ET');
 
-    const stream = streamLines.join('\n');
-    objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
-      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    );
-  });
-
-  let pdf = '%PDF-1.4\n';
-  const offsets = [0];
-  for (const [index, object] of objects.entries()) {
-    offsets.push(pdf.length);
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    let bodyY = titleLines.length > 1 ? titleY - 4 : 716;
+    for (const line of pageLines) {
+      drawText(page, line, 50, bodyY, 10, faces);
+      bodyY -= 15;
+    }
   }
 
-  const xrefStart = pdf.length;
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= objects.length; i++) {
-    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  return document.save({ useObjectStreams: false });
+}
+
+function drawText(
+  page: PDFPage,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  faces: FontFace[],
+): void {
+  for (const run of createFontRuns(text, faces)) {
+    page.drawText(run.text, { x, y, size, font: run.font, color: rgb(0, 0, 0) });
+    x += run.font.widthOfTextAtSize(run.text, size);
   }
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
-  return pdf;
 }
 
-export function buildPdfBlob(title: string, lines: string[]): Blob {
-  return new Blob([createPdfDocument(title, lines)], { type: 'application/pdf' });
-}
-
-export function buildPdfBuffer(title: string, lines: string[]): Buffer {
-  return Buffer.from(createPdfDocument(title, lines), 'ascii');
+export async function buildPdfBlob(title: string, lines: string[]): Promise<Blob> {
+  const bytes = await createPdfBytes(title, lines, await loadBrowserFonts());
+  const blobBytes = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(blobBytes).set(bytes);
+  return new Blob([blobBytes], { type: 'application/pdf' });
 }

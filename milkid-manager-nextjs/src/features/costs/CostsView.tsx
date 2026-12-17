@@ -260,22 +260,26 @@ export function CostsView() {
                     </span>
                     <Button
                       variant="secondary"
-                      onClick={() => {
-                        const blob = buildPdfBlob('MILKID DAIRY - EXPENSE RECEIPT', [
-                          `Vendor   : ${exp.vendorName}`,
-                          `Date     : ${exp.receiptDate}`,
-                          `Category : ${exp.category}`,
-                          `Amount   : Rs.${paiseToRupees(exp.amountPaise)}`,
-                          `Source   : ${exp.entrySource.replace('_', ' ')}`,
-                          ...(exp.notes ? [`Notes    : ${exp.notes}`] : []),
-                        ]);
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `milkid-expense-${exp.receiptDate}.pdf`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                        showToast('Expense receipt downloaded');
+                      onClick={async () => {
+                        try {
+                          const blob = await buildPdfBlob('MILKID DAIRY - EXPENSE RECEIPT', [
+                            `Vendor   : ${exp.vendorName}`,
+                            `Date     : ${exp.receiptDate}`,
+                            `Category : ${exp.category}`,
+                            `Amount   : ₹${paiseToRupees(exp.amountPaise)}`,
+                            `Source   : ${exp.entrySource.replace('_', ' ')}`,
+                            ...(exp.notes ? [`Notes    : ${exp.notes}`] : []),
+                          ]);
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `milkid-expense-${exp.receiptDate}.pdf`;
+                          a.click();
+                          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                          showToast('Expense receipt downloaded');
+                        } catch (err) {
+                          showToast(err instanceof Error ? err.message : 'Failed to generate PDF');
+                        }
                       }}
                     >
                       <Download className="h-3.5 w-3.5" />

@@ -10,6 +10,7 @@
 - Do not deploy the uncommitted `fix/final-production-testing` worktree. No production settings or credentials were changed in this audit.
 - The repository also contains a legacy `render.yaml`; do not create or migrate to a Render service based on that file.
 - Current Vercel documentation sets a 4.5 MB default request-body and response-body limit. The optional receipt route allows 10 MB images / 15 MB PDFs in source, and PDF downloads are buffered. These paths are feature-gated and production use was not verified; before enabling receipt scanning or serving large PDFs, validate the project's plan/configuration and stay within the applicable request/response limits.
+- Unicode PDF generation uses the licensed WOFF assets in `public/fonts/`; `next.config.ts` traces them into the report-generation function. Verify Tamil and ₹ PDFs in a Vercel Preview deployment before production use.
 - Confirm the Vercel plan permits this commercial business use. Vercel's current terms restrict Hobby to personal or non-commercial use; they also describe model-training use of content for Hobby or trial Pro. Review the current [Vercel Terms of Service](https://vercel.com/legal/terms) and the client's data/privacy requirements before choosing a plan.
 - No database integration tests currently consume a test URI. If a separate test database is provisioned, keep its URI in secure local/Preview environment storage and never use the production URI for tests.
 
