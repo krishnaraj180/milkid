@@ -15,9 +15,9 @@ export function PageHeader({ title, subtitle }: PageHeaderProps) {
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <img
-            src="/milkid-logo.jpg"
+            src="/milkid-logo.png"
             alt="Milkid logo"
-            className="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-stone-200 md:hidden dark:ring-slate-700"
+            className="h-9 w-9 shrink-0 rounded-xl object-cover object-center ring-1 ring-stone-200 md:hidden dark:ring-slate-700"
           />
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 md:text-xl dark:text-slate-100">

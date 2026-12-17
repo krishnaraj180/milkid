@@ -7,9 +7,9 @@ export default function LoginPage() {
       <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <img
-            src="/milkid-logo.jpg"
+            src="/milkid-logo.png"
             alt="Milkid logo"
-            className="mb-3 h-16 w-16 rounded-2xl object-cover ring-1 ring-stone-200"
+            className="mb-3 h-16 w-16 rounded-2xl object-cover object-center ring-1 ring-stone-200"
           />
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
             Milkid Manager

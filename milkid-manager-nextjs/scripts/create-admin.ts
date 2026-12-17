@@ -39,9 +39,15 @@ async function main() {
     }
 
     await mongoose.connect(MONGODB_URI, { dbName: 'milkid_db' });
-    const existing = await User.findOne({ email }).lean();
+    const existingAdmin = await User.exists({ role: 'admin' });
+    if (existingAdmin) {
+      console.error('An administrator already exists. Use the credential update procedure instead.');
+      process.exitCode = 1;
+      return;
+    }
+    const existing = await User.exists({ email });
     if (existing) {
-      console.error(`Administrator with email "${email}" already exists.`);
+      console.error('An account with that email already exists.');
       process.exitCode = 1;
       return;
     }
@@ -55,7 +61,7 @@ async function main() {
       isActive: true,
     });
 
-    console.log(`Administrator "${email}" created successfully.`);
+    console.log('Administrator created successfully.');
   } finally {
     rl.close();
     await mongoose.disconnect();

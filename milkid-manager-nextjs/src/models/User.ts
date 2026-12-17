@@ -6,6 +6,7 @@ export interface IUser extends Document {
   passwordHash: string;
   role: 'admin';
   isActive: boolean;
+  sessionVersion: number;
   lastLoginAt?: Date;
   pendingEmail?: string;
   emailVerificationTokenHash?: string;
@@ -29,6 +30,7 @@ const userSchema = new Schema<IUser>(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ['admin'], default: 'admin', required: true },
     isActive: { type: Boolean, default: true, required: true },
+    sessionVersion: { type: Number, default: 0, required: true },
     lastLoginAt: { type: Date },
     pendingEmail: { type: String, lowercase: true, trim: true },
     emailVerificationTokenHash: { type: String, select: false },
