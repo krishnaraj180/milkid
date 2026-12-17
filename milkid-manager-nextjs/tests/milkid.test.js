@@ -54,7 +54,9 @@ test('customerHasHistory detects deliveries and payments', () => {
   assert.equal(customerHasHistory(withDelivery, 1), true);
 });
 import { rupeesToPaise, paiseToRupees, litresToMl, mlToLitres, calculateDeliveryAmountPaise } from '../src/lib/money.ts';
-import { getBusinessDate } from '../src/lib/date.ts';
+import { getBusinessDate, getBusinessMonth } from '../src/lib/date.ts';
+import { calculateBottleBalance, BottleBalanceError } from '../src/lib/calculations/bottles.ts';
+import { isoDateSchema, isoMonthSchema } from '../src/validators/date.validator.ts';
 
 test('money and quantity conversions use integer paise and millilitres', () => {
   assert.equal(rupeesToPaise(90), 9000);
@@ -67,6 +69,17 @@ test('money and quantity conversions use integer paise and millilitres', () => {
 test('getBusinessDate formats Asia/Kolkata date', () => {
   const result = getBusinessDate(new Date('2026-12-13T00:30:00Z'));
   assert.equal(result, '2026-12-13');
+});
+
+test('business dates handle leap day and Kolkata month boundaries', () => {
+  assert.equal(getBusinessDate(new Date('2024-02-29T18:29:59.999Z')), '2024-02-29');
+  assert.equal(getBusinessDate(new Date('2024-02-29T18:30:00.000Z')), '2024-03-01');
+  assert.equal(getBusinessMonth(new Date('2024-03-01T00:00:00.000Z')), '2024-03');
+  assert.equal(isoDateSchema.safeParse('2024-02-29').success, true);
+  assert.equal(isoDateSchema.safeParse('2025-02-29').success, false);
+  assert.equal(isoDateSchema.safeParse('2024-04-31').success, false);
+  assert.equal(isoMonthSchema.safeParse('2024-12').success, true);
+  assert.equal(isoMonthSchema.safeParse('2024-13').success, false);
 });
 import { computeDailyDeliverySummary } from '../src/lib/summary.ts';
 
@@ -109,6 +122,33 @@ test('computeCustomerMonthlyBilling preserves mid-month price changes and exclud
   assert.equal(res.paymentStatus, 'partially_paid');
 });
 
+test('monthly billing reports partial and full payment balances in integer paise', () => {
+  const deliveries = Array.from({ length: 30 }, () => ({
+    quantityMl: 1000,
+    amountPaise: 6000,
+    status: 'delivered',
+  }));
+  const partial = computeCustomerMonthlyBilling(deliveries, [
+    { amountPaise: 100000, status: 'recorded' },
+  ]);
+  const paid = computeCustomerMonthlyBilling(deliveries, [
+    { amountPaise: 180000, status: 'recorded' },
+  ]);
+
+  assert.equal(partial.totalBilledPaise, 180000);
+  assert.equal(partial.outstandingPaise, 80000);
+  assert.equal(partial.paymentStatus, 'partially_paid');
+  assert.equal(paid.outstandingPaise, 0);
+  assert.equal(paid.paymentStatus, 'paid');
+});
+
+test('bottle balance calculation handles issues, returns, and negative-balance rejection', () => {
+  const afterIssue = calculateBottleBalance(0, 10, 'issued');
+  assert.equal(calculateBottleBalance(afterIssue, 7, 'returned'), 3);
+  assert.throws(() => calculateBottleBalance(3, 4, 'returned'), BottleBalanceError);
+  assert.throws(() => calculateBottleBalance(3, 0, 'issued'), BottleBalanceError);
+});
+
 test('calculateCostAndGrowth handles zero sales and default projections', () => {
   const zeroSales = calculateCostAndGrowth({
     feedPaise: 600000, labourPaise: 0, veterinaryPaise: 50000,
@@ -133,6 +173,7 @@ test('legacyDataSchema validates and normalizes legacy backup payloads', () => {
   assert.equal(parsed.c[0].bottles, 2);
 });
 import { parseFeatureFlag, getFeatureFlags } from '../src/lib/feature-flags.ts';
+import { getAIConfig } from '../src/lib/ai/config.ts';
 
 test('parseFeatureFlag only treats "true" as enabled and defaults to false', () => {
   assert.equal(parseFeatureFlag(undefined), false);
@@ -146,6 +187,28 @@ test('parseFeatureFlag only treats "true" as enabled and defaults to false', () 
 test('getFeatureFlags disables optional AI features by default', () => {
   const flags = getFeatureFlags();
   assert.equal(flags.forecastEnabled, false);
+});
+
+test('getAIConfig treats mixed-case false as an explicit global disable', () => {
+  const previous = {
+    enabled: process.env.AI_ENABLED,
+    provider: process.env.AI_PROVIDER,
+    geminiKey: process.env.GEMINI_API_KEY,
+  };
+  process.env.AI_ENABLED = ' FALSE ';
+  process.env.AI_PROVIDER = 'gemini';
+  process.env.GEMINI_API_KEY = 'test-key';
+
+  try {
+    assert.equal(getAIConfig().enabled, false);
+  } finally {
+    if (previous.enabled === undefined) delete process.env.AI_ENABLED;
+    else process.env.AI_ENABLED = previous.enabled;
+    if (previous.provider === undefined) delete process.env.AI_PROVIDER;
+    else process.env.AI_PROVIDER = previous.provider;
+    if (previous.geminiKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous.geminiKey;
+  }
 });
 import { buildPdfBuffer } from '../src/lib/pdf.ts';
 import { detectFileMimeFromSignature } from '../src/lib/ai/receipts/schemas.ts';
@@ -207,6 +270,13 @@ test('Final Phase 2: buildPdfBuffer generates valid PDF 1.4 structure', () => {
   const text = buf.toString('utf8');
   assert.ok(text.startsWith('%PDF-1.4'));
   assert.ok(text.trimEnd().endsWith('%%EOF'));
+});
+
+test('buildPdfBuffer paginates long reports without dropping their last records', () => {
+  const lines = Array.from({ length: 100 }, (_, index) => `Record ${index + 1}`);
+  const text = buildPdfBuffer('MILKID TEST REPORT', lines).toString('ascii');
+  assert.match(text, /\/Count 3/);
+  assert.ok(text.includes('(Record 100) Tj'));
 });
 
 test('Final Phase 2: detectFileMimeFromSignature rejects spoofed or invalid bytes', () => {

@@ -4,6 +4,7 @@ import { calculateCostAndGrowth } from '@/lib/calculations/costs';
 import { getBusinessDate, getBusinessMonth } from '@/lib/date';
 import { mlToLitres, paiseToRupees } from '@/lib/money';
 import { computeDailyDeliverySummary } from '@/lib/summary';
+import { isoDateSchema, isoMonthSchema } from '@/validators/date.validator';
 import { CostSettings } from '@/models/CostSettings';
 import { Customer } from '@/models/Customer';
 import { Delivery } from '@/models/Delivery';
@@ -19,11 +20,11 @@ export interface AIToolDefinition {
 }
 
 const dateArgSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date: isoDateSchema.optional(),
 });
 
 const monthArgSchema = z.object({
-  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  month: isoMonthSchema.optional(),
 });
 
 const searchArgSchema = z.object({

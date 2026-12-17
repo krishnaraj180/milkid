@@ -1,6 +1,8 @@
 'use client';
 
 import { useMilkid } from '@/hooks/useMilkid';
+import { LogOut } from 'lucide-react';
+import { signOut } from 'next-auth/react';
 
 interface PageHeaderProps {
   title: string;
@@ -34,6 +36,15 @@ export function PageHeader({ title, subtitle }: PageHeaderProps) {
               {date}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => signOut({ callbackUrl: '/login' })}
+            aria-label="Sign out"
+            title="Sign out"
+            className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-stone-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-600 md:hidden"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </div>
     </header>

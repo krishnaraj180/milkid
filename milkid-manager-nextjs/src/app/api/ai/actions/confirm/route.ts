@@ -1,10 +1,13 @@
 import mongoose from 'mongoose';
 import type { NextRequest } from 'next/server';
+import { getAIConfig } from '@/lib/ai/config';
 import { confirmActionSchema } from '@/lib/ai/voice/intent-registry';
 import { AppError, handleApiError } from '@/lib/api-errors';
 import { apiSuccess } from '@/lib/api-response';
+import { BottleBalanceError, calculateBottleBalance } from '@/lib/calculations/bottles';
 import { getBusinessDate } from '@/lib/date';
 import { connectToDatabase } from '@/lib/db';
+import { getFeatureFlags } from '@/lib/feature-flags';
 import { calculateDeliveryAmountPaise, litresToMl, rupeesToPaise } from '@/lib/money';
 import { requireAdmin } from '@/lib/require-admin';
 import { AIActionDraft } from '@/models/AIActionDraft';
@@ -20,6 +23,9 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   try {
     const admin = await requireAdmin();
+    if (!getFeatureFlags().voiceEnabled || !getAIConfig().enabled) {
+      throw new AppError(403, 'FEATURE_DISABLED', 'Voice actions are disabled');
+    }
     await connectToDatabase();
 
     let body: unknown;
@@ -46,14 +52,30 @@ export async function POST(request: NextRequest) {
     const businessDate = (p.date as string) || getBusinessDate();
 
     if (draft.intent === 'PREPARE_CUSTOMER_CREATION') {
+      const customerName = typeof p.customerName === 'string' ? p.customerName.trim() : '';
+      const quantityLitres = Number(p.quantityLitres);
+      const priceRupees = Number(p.priceRupees);
+      if (
+        !customerName ||
+        !Number.isFinite(quantityLitres) ||
+        quantityLitres <= 0 ||
+        !Number.isFinite(priceRupees) ||
+        priceRupees < 0
+      ) {
+        throw new AppError(
+          422,
+          'MISSING_CUSTOMER_DETAILS',
+          'Customer name, daily quantity, and price are required',
+        );
+      }
       const customerCode = await nextCustomerCode();
       const created = await Customer.create({
         customerCode,
-        name: String(p.customerName || 'Customer'),
+        name: customerName,
         phone: p.phone ? String(p.phone) : undefined,
         area: p.area ? String(p.area) : '',
-        dailyQuantityMl: litresToMl(Number(p.quantityLitres) || 1),
-        pricePerLitrePaise: rupeesToPaise(Number(p.priceRupees) || 0),
+        dailyQuantityMl: litresToMl(quantityLitres),
+        pricePerLitrePaise: rupeesToPaise(priceRupees),
         bottleBalance: 0,
         isActive: true,
       });
@@ -103,7 +125,10 @@ export async function POST(request: NextRequest) {
       draft.intent === 'PREPARE_BOTTLE_ISSUE' ||
       draft.intent === 'PREPARE_BOTTLE_RETURN'
     ) {
-      const qty = Number(p.bottleQty) || 1;
+      const qty = Number(p.bottleQty);
+      if (!Number.isSafeInteger(qty) || qty <= 0) {
+        throw new AppError(422, 'INVALID_QUANTITY', 'Bottle quantity must be a positive whole number');
+      }
       const isReturn = draft.intent === 'PREPARE_BOTTLE_RETURN';
       const session = await mongoose.startSession();
       try {
@@ -111,9 +136,14 @@ export async function POST(request: NextRequest) {
           const fresh = await Customer.findById(customer._id).session(session);
           if (!fresh) throw new AppError(404, 'NOT_FOUND', 'Customer not found');
           const before = fresh.bottleBalance || 0;
-          const after = before + (isReturn ? -qty : qty);
-          if (after < 0) {
-            throw new AppError(422, 'NEGATIVE_BALANCE', 'Cannot return more bottles than held');
+          let after: number;
+          try {
+            after = calculateBottleBalance(before, qty, isReturn ? 'returned' : 'issued');
+          } catch (error) {
+            if (error instanceof BottleBalanceError) {
+              throw new AppError(422, error.code, error.message);
+            }
+            throw error;
           }
           fresh.bottleBalance = after;
           await fresh.save({ session });
@@ -136,6 +166,8 @@ export async function POST(request: NextRequest) {
       } finally {
         await session.endSession();
       }
+    } else {
+      throw new AppError(422, 'UNSUPPORTED_INTENT', 'This action cannot be confirmed');
     }
 
     draft.status = 'confirmed';

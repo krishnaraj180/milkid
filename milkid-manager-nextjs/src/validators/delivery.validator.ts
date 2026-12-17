@@ -1,21 +1,19 @@
 import { z } from 'zod';
 import { objectIdSchema } from './customer.validator';
+import { isoDateSchema } from './date.validator';
 
 export const deliveryStatusSchema = z.enum(['pending', 'delivered', 'skipped']);
 
 export const upsertDeliverySchema = z
   .object({
     customerId: objectIdSchema,
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
+    date: isoDateSchema,
     status: deliveryStatusSchema,
   })
   .strict();
 
 export const deliveryQuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD')
-    .optional(),
+  date: isoDateSchema.optional(),
   customerId: objectIdSchema.optional(),
   area: z.string().trim().max(120).optional(),
   status: deliveryStatusSchema.optional(),

@@ -9,6 +9,7 @@ import { Customer } from '@/models/Customer';
 import { Delivery } from '@/models/Delivery';
 import { Payment } from '@/models/Payment';
 import { objectIdSchema } from '@/validators/customer.validator';
+import { isoMonthSchema } from '@/validators/date.validator';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,10 +28,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
 
     const monthParam = request.nextUrl.searchParams.get('month');
-    const billingMonth =
-      monthParam && /^\d{4}-\d{2}$/.test(monthParam)
-        ? monthParam
-        : getBusinessMonth();
+    const parsedMonth = monthParam ? isoMonthSchema.safeParse(monthParam) : undefined;
+    if (parsedMonth && !parsedMonth.success) {
+      throw new AppError(400, 'INVALID_MONTH', 'Month must be a valid YYYY-MM month');
+    }
+    const billingMonth = parsedMonth?.success ? parsedMonth.data : getBusinessMonth();
 
     const customer = await Customer.findById(parsedId.data)
       .select('customerCode name phone area isActive')

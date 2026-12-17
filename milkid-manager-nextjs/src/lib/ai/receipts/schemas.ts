@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDateSchema } from '@/validators/date.validator';
 
 export const EXPENSE_CATEGORIES = [
   'Milk procurement',
@@ -17,7 +18,7 @@ export const EXPENSE_CATEGORIES = [
 export const extractedReceiptSchema = z.object({
   vendorName: z.string().trim().nullable(),
   receiptNumber: z.string().trim().nullable(),
-  receiptDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  receiptDate: isoDateSchema.nullable(),
   category: z.enum(EXPENSE_CATEGORIES).nullable(),
   totalPaise: z.number().int().min(0).nullable(),
   notes: z.string().trim().nullable(),
@@ -29,7 +30,7 @@ export const createExpenseSchema = z
   .object({
     vendorName: z.string().trim().min(1, 'Vendor name is required').max(150),
     receiptNumber: z.string().trim().max(80).optional(),
-    receiptDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
+    receiptDate: isoDateSchema,
     category: z.enum(EXPENSE_CATEGORIES),
     amountPaise: z.number().int().min(0, 'Amount cannot be negative'),
     entrySource: z.enum(['manual', 'voice', 'receipt_scan']).default('receipt_scan'),

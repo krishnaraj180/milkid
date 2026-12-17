@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Document, type Model, type Types } from 'mongoose';
+import { isValidCalendarDate } from '@/validators/date.validator';
 
 export type ExpenseEntrySource = 'manual' | 'voice' | 'receipt_scan';
 
@@ -25,6 +26,7 @@ const expenseSchema = new Schema<IExpense>(
       type: String,
       required: true,
       match: /^\d{4}-\d{2}-\d{2}$/,
+      validate: { validator: (value: string) => isValidCalendarDate(value) },
     },
     category: { type: String, required: true, trim: true },
     amountPaise: {

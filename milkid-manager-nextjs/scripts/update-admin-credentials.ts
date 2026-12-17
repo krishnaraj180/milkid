@@ -4,6 +4,7 @@ import readline from 'node:readline';
 import { connectToDatabase } from '../src/lib/db';
 import { User } from '../src/models/User';
 import { loginSchema, strongPasswordSchema } from '../src/validators/auth.validator';
+import { promptForHiddenInput } from './secure-prompt';
 
 class SafeScriptError extends Error {}
 
@@ -34,47 +35,7 @@ function promptForPassword(): Promise<string> {
   if (!input.isTTY || typeof input.setRawMode !== 'function') {
     throw new SafeScriptError('Run this command in an interactive terminal to enter the password securely.');
   }
-
-  return new Promise((resolve, reject) => {
-    let password = '';
-    let finished = false;
-    const wasRaw = input.isRaw;
-
-    const finish = (error?: Error) => {
-      if (finished) return;
-      finished = true;
-      input.removeListener('data', onData);
-      input.setRawMode(wasRaw);
-      input.pause();
-      process.stdout.write('\n');
-      if (error) reject(error);
-      else resolve(password);
-    };
-
-    const onData = (chunk: Buffer | string) => {
-      for (const character of chunk.toString()) {
-        if (character === '\r' || character === '\n') {
-          finish();
-          return;
-        }
-        if (character === '\u0003' || character === '\u0004') {
-          finish(new SafeScriptError('Credential update cancelled.'));
-          return;
-        }
-        if (character === '\u007f' || character === '\b') {
-          password = Array.from(password).slice(0, -1).join('');
-        } else if (character >= ' ') {
-          password += character;
-        }
-      }
-    };
-
-    process.stdout.write('New password (input hidden): ');
-    input.setEncoding('utf8');
-    input.setRawMode(true);
-    input.resume();
-    input.on('data', onData);
-  });
+  return promptForHiddenInput('New password (input hidden): ');
 }
 
 function promptForConfirmation(accountId: string): Promise<boolean> {

@@ -12,7 +12,7 @@ export interface AIConfig {
 }
 
 export function getAIConfig(): AIConfig {
-  const explicitDisabled = process.env.AI_ENABLED === 'false';
+  const explicitDisabled = process.env.AI_ENABLED?.trim().toLowerCase() === 'false';
   const provider: AIProviderName =
     process.env.AI_PROVIDER === 'groq' || (!process.env.GEMINI_API_KEY && process.env.GROQ_API_KEY)
       ? 'groq'

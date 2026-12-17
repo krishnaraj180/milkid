@@ -19,7 +19,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
         <ConnectionStatus />
         {storageError && (
           <div className="mx-auto w-full max-w-5xl px-4 pt-3 md:px-6">
-            <ErrorState message="Browser storage is unavailable. Your changes may not survive a reload." />
+            <ErrorState message="Some browser-only cached data could not be saved. Database-backed business records are stored on the server." />
           </div>
         )}
         <main className="flex-1">{children}</main>

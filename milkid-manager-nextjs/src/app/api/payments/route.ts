@@ -3,6 +3,7 @@ import { AppError, handleApiError } from '@/lib/api-errors';
 import { apiSuccess } from '@/lib/api-response';
 import { computeCustomerMonthlyBilling } from '@/lib/calculations/billing';
 import { connectToDatabase } from '@/lib/db';
+import { matchesPaymentIdempotency } from '@/lib/idempotency';
 import { requireAdmin } from '@/lib/require-admin';
 import { Customer } from '@/models/Customer';
 import { Delivery } from '@/models/Delivery';
@@ -69,11 +70,7 @@ export async function POST(request: NextRequest) {
 
     const existing = await Payment.findOne({ idempotencyKey: input.idempotencyKey }).lean();
     if (existing) {
-      const samePayload =
-        String(existing.customerId) === input.customerId &&
-        existing.billingMonth === input.billingMonth &&
-        existing.amountPaise === input.amountPaise;
-      if (!samePayload) {
+      if (!matchesPaymentIdempotency(existing, input)) {
         throw new AppError(
           409,
           'IDEMPOTENCY_CONFLICT',

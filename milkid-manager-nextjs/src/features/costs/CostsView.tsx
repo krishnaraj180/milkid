@@ -2,7 +2,7 @@
 
 import { Download, Save, TrendingUp } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { ReceiptScanner } from '@/components/expenses/ReceiptScanner';
+import { ExpenseEntry } from '@/components/expenses/ExpenseEntry';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -142,7 +142,7 @@ export function CostsView() {
             {dirty ? '● Unsaved changes' : 'All changes saved'}
           </span>
           <div className="flex items-center gap-2">
-            {receiptScannerEnabled && <ReceiptScanner onSaved={loadCosts} />}
+            <ExpenseEntry onSaved={loadCosts} scannerEnabled={receiptScannerEnabled} />
             <Button onClick={handleSave} disabled={saving || !dirty}>
               <Save className="h-4 w-4" />
               {saving ? 'Saving…' : 'Save Changes'}
@@ -236,7 +236,7 @@ export function CostsView() {
           </h2>
           {!expenses.length ? (
             <p className="text-xs text-slate-500">
-              No recorded expenses yet. Tap &ldquo;Scan Receipt&rdquo; above to add one.
+              No recorded expenses yet. Tap &ldquo;Add Expense&rdquo; above to record one.
             </p>
           ) : (
             <div className="divide-y divide-stone-200">

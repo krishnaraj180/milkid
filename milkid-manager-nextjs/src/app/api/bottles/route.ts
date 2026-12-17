@@ -2,8 +2,10 @@ import mongoose from 'mongoose';
 import type { NextRequest } from 'next/server';
 import { AppError, handleApiError } from '@/lib/api-errors';
 import { apiSuccess } from '@/lib/api-response';
+import { BottleBalanceError, calculateBottleBalance } from '@/lib/calculations/bottles';
 import { getBusinessDate } from '@/lib/date';
 import { connectToDatabase } from '@/lib/db';
+import { matchesBottleIdempotency } from '@/lib/idempotency';
 import { requireAdmin } from '@/lib/require-admin';
 import { BottleTransaction } from '@/models/BottleTransaction';
 import { Customer } from '@/models/Customer';
@@ -76,11 +78,7 @@ export async function POST(request: NextRequest) {
     }).lean();
 
     if (existingTx) {
-      const samePayload =
-        String(existingTx.customerId) === input.customerId &&
-        existingTx.transactionType === input.transactionType &&
-        existingTx.quantity === input.quantity;
-      if (!samePayload) {
+      if (!matchesBottleIdempotency(existingTx, input)) {
         throw new AppError(
           409,
           'IDEMPOTENCY_CONFLICT',
@@ -115,15 +113,18 @@ export async function POST(request: NextRequest) {
         }
 
         const balanceBefore = customer.bottleBalance || 0;
-        const delta = input.transactionType === 'returned' ? -input.quantity : input.quantity;
-        const balanceAfter = balanceBefore + delta;
-
-        if (balanceAfter < 0) {
-          throw new AppError(
-            422,
-            'NEGATIVE_BALANCE',
-            'Cannot return more bottles than the customer currently holds',
+        let balanceAfter: number;
+        try {
+          balanceAfter = calculateBottleBalance(
+            balanceBefore,
+            input.quantity,
+            input.transactionType === 'returned' ? 'returned' : 'issued',
           );
+        } catch (error) {
+          if (error instanceof BottleBalanceError) {
+            throw new AppError(422, error.code, error.message);
+          }
+          throw error;
         }
 
         customer.bottleBalance = balanceAfter;
