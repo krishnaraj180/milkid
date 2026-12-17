@@ -22,6 +22,9 @@ export async function POST(request: NextRequest) {
     if (!getFeatureFlags().receiptScannerEnabled) {
       throw new AppError(403, 'FEATURE_DISABLED', 'Receipt scanner is disabled');
     }
+    if (!getAIConfig().enabled) {
+      throw new AppError(503, 'AI_DISABLED', 'AI features are disabled');
+    }
     await connectToDatabase();
 
     const formData = await request.formData();

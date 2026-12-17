@@ -1,10 +1,8 @@
 import { z } from 'zod';
+import { isoMonthSchema } from './date.validator';
 
 export const billingQuerySchema = z.object({
-  month: z
-    .string()
-    .regex(/^\d{4}-\d{2}$/, 'Month must be YYYY-MM')
-    .optional(),
+  month: isoMonthSchema.optional(),
   search: z.string().trim().max(100).optional().default(''),
   area: z.string().trim().max(120).optional().default(''),
   paymentStatus: z

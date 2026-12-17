@@ -1,24 +1,29 @@
 # Milkid Manager — Client User Guide
 
-## Getting Started
-1. Open your Milkid Manager website link in Chrome or Safari (mobile, tablet, or desktop).
-2. Sign in with your administrator email and password.
-3. Use the left sidebar (desktop) or bottom bar (mobile) to switch between **Today**, **Customers**, **Money**, **Costs**, and **Messages**.
-4. Open **Account security** in the sidebar or bottom bar to change your login email or password. Email changes take effect after confirmation.
+## Getting started
 
-If you forget your password, choose **Forgot password?** on the sign-in page and follow the link sent to your registered email.
+1. Open the Milkid Manager link in Chrome or Safari.
+2. Sign in with the administrator email and password provided by the system administrator.
+3. Use the desktop sidebar or mobile bottom navigation to open **Today**, **Customers**, **Money**, or **Costs**.
+4. Sign out using the sidebar on desktop or the sign-out icon in the page header on mobile.
 
-## Daily Operations
-- **Today:** View today's scheduled milk, area-wise routes, and pending/delivered counts.
-  - Tap the checkbox next to a customer to mark milk as **Delivered**.
-  - Tap **+** to issue a glass bottle or **−** when a customer returns one (balances cannot go below 0).
-- **Customers:** Tap **Add Customer** to register new customers, **Edit** to update daily litres or price, or **Deactivate** to pause a customer without losing their history.
+There is no account-security settings page. Contact the system administrator for account credential changes. If password-reset email has been configured, use **Forgot password?** on the sign-in page.
 
-## Monthly Operations (**Money**)
-- Select the billing month at the top.
-- View **Total Billed**, **Collected**, **Outstanding**, and **Credits**.
-- Tap **Record Payment** to log Cash, UPI, or Bank Transfer payments, or **History** to view or reverse a payment.
+## Daily operations
 
-## Business Planning (**Costs**)
-- Update monthly expenses (Feed, Labour, Vet, Bottles, Transport, Other) and sales assumptions, then tap **Save Changes**.
-- All profit and herd-scaling figures are **estimates** based on a 30-day month.
+- **Today:** Review scheduled deliveries and route progress. Mark a customer's milk as delivered; use the bottle controls to record bottles issued or returned.
+- **Customers:** Add customers, update their daily quantity or price, and deactivate customers without deleting their history.
+- **Money:** Select a billing month to see billed, collected, outstanding, or credited amounts. Record payments and use payment history to review or reverse a payment. Confirm overpayment only when the excess should be kept as customer credit.
+
+## Costs and expenses
+
+- **Costs:** Update monthly planning assumptions and sales estimates. These figures are estimates based on a 30-day month; they are not actual recorded expenses.
+- Choose **Add Expense** to record an actual expense manually. If receipt scanning is enabled by the administrator, the same form also offers optional receipt upload and extraction. Always review extracted details before saving.
+- Actual recorded expenses are listed separately from estimated costs and profit.
+
+## Tamil quick guide / தமிழ் வழிகாட்டி
+
+- **Today / இன்று:** பால் விநியோகத்தைப் பார்த்து வழங்கியதை பதிவு செய்யுங்கள்.
+- **Customers / வாடிக்கையாளர்கள்:** வாடிக்கையாளர் மற்றும் தினசரி அளவு விவரங்களை நிர்வகிக்கவும்.
+- **Money / பணம்:** மாதக் கட்டணம் மற்றும் பெற்ற பணத்தை சரிபார்க்கவும்.
+- **Costs / செலவுகள்:** மதிப்பீடுகளை மாற்றவும்; உண்மையான செலவுகளை **Add Expense** மூலம் பதிவு செய்யவும்.

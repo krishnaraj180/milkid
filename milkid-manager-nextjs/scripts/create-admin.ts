@@ -3,17 +3,11 @@ import mongoose from 'mongoose';
 import readline from 'node:readline';
 import { getEnv } from '../src/lib/env';
 import { User } from '../src/models/User';
+import { strongPasswordSchema } from '../src/validators/auth.validator';
+import { promptForHiddenInput } from './secure-prompt';
 
 function ask(rl: readline.Interface, question: string): Promise<string> {
   return new Promise(resolve => rl.question(question, answer => resolve(answer.trim())));
-}
-
-function validatePassword(password: string): string | null {
-  if (password.length < 10) return 'Password must be at least 10 characters long.';
-  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
-    return 'Password must include uppercase, lowercase, and a number.';
-  }
-  return null;
 }
 
 async function main() {
@@ -23,7 +17,8 @@ async function main() {
   try {
     const name = await ask(rl, 'Administrator Name: ');
     const email = (await ask(rl, 'Administrator Email: ')).toLowerCase();
-    const password = await ask(rl, 'Initial Password (min 10 chars, upper+lower+number): ');
+    rl.close();
+    const password = await promptForHiddenInput('Initial password (input hidden): ');
 
     if (!name || !email) {
       console.error('Name and email are required.');
@@ -31,9 +26,9 @@ async function main() {
       return;
     }
 
-    const passwordError = validatePassword(password);
-    if (passwordError) {
-      console.error(passwordError);
+    const passwordValidation = strongPasswordSchema.safeParse(password);
+    if (!passwordValidation.success) {
+      console.error(passwordValidation.error.issues.map(issue => issue.message).join(' '));
       process.exitCode = 1;
       return;
     }

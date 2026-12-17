@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectIdSchema } from './customer.validator';
+import { isoDateSchema } from './date.validator';
 
 export const bottleTransactionTypeSchema = z.enum(['issued', 'returned', 'adjustment']);
 
@@ -19,8 +20,8 @@ export const createBottleTransactionSchema = z
 export const bottleQuerySchema = z.object({
   customerId: objectIdSchema.optional(),
   transactionType: bottleTransactionTypeSchema.optional(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  startDate: isoDateSchema.optional(),
+  endDate: isoDateSchema.optional(),
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
 });

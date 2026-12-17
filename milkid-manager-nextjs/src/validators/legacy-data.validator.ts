@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDateSchema, isoMonthSchema } from './date.validator';
 
 export const legacyCustomerSchema = z.object({
   id: z.number().int().positive(),
@@ -25,8 +26,8 @@ export const legacyCostSchema = z.object({
 
 export const legacyDataSchema = z.object({
   c: z.array(legacyCustomerSchema).default([]),
-  log: z.record(z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.record(z.string(), z.boolean())).default({}),
-  paid: z.record(z.string().regex(/^\d{4}-\d{2}$/), z.record(z.string(), z.number())).default({}),
+  log: z.record(isoDateSchema, z.record(z.string(), z.boolean())).default({}),
+  paid: z.record(isoMonthSchema, z.record(z.string(), z.number())).default({}),
   cost: legacyCostSchema.optional(),
 });
 

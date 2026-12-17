@@ -117,6 +117,11 @@ export async function POST(request: NextRequest) {
       if (!extracted.customerName) missingFields.push('customerName');
       else if (customerMatches.length === 0) missingFields.push('matchingCustomer');
     }
+    if (extracted.intent === 'PREPARE_CUSTOMER_CREATION') {
+      if (!extracted.customerName) missingFields.push('customerName');
+      if (extracted.quantityLitres === undefined) missingFields.push('quantityLitres');
+      if (extracted.priceRupees === undefined) missingFields.push('priceRupees');
+    }
     if (extracted.intent === 'PREPARE_PAYMENT_ENTRY' && !extracted.amountRupees) {
       missingFields.push('amountRupees');
     }

@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Document, type Model, type Types } from 'mongoose';
+import { isValidCalendarDate, isValidCalendarMonth } from '@/validators/date.validator';
 
 export type PaymentMethod = 'cash' | 'UPI' | 'bank_transfer' | 'other';
 export type PaymentStatus = 'recorded' | 'reversed';
@@ -34,11 +35,13 @@ const paymentSchema = new Schema<IPayment>(
       type: String,
       required: true,
       match: /^\d{4}-\d{2}$/,
+      validate: { validator: (value: string) => isValidCalendarMonth(value) },
     },
     paymentDate: {
       type: String,
       required: true,
       match: /^\d{4}-\d{2}-\d{2}$/,
+      validate: { validator: (value: string) => isValidCalendarDate(value) },
     },
     paymentMethod: {
       type: String,

@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Document, type Model, type Types } from 'mongoose';
+import { isValidCalendarDate } from '@/validators/date.validator';
 
 export type BottleTransactionType = 'issued' | 'returned' | 'adjustment';
 
@@ -39,6 +40,7 @@ const bottleTransactionSchema = new Schema<IBottleTransaction>(
       type: String,
       required: true,
       match: /^\d{4}-\d{2}-\d{2}$/,
+      validate: { validator: (value: string) => isValidCalendarDate(value) },
     },
     reason: { type: String, trim: true },
     recordedBy: { type: Schema.Types.ObjectId, ref: 'User' },

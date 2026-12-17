@@ -3,6 +3,7 @@ import { createExpenseSchema } from '@/lib/ai/receipts/schemas';
 import { AppError, handleApiError } from '@/lib/api-errors';
 import { apiSuccess } from '@/lib/api-response';
 import { connectToDatabase } from '@/lib/db';
+import { matchesExpenseIdempotency } from '@/lib/idempotency';
 import { requireAdmin } from '@/lib/require-admin';
 import { Expense } from '@/models/Expense';
 
@@ -37,6 +38,13 @@ export async function POST(request: NextRequest) {
 
     const existing = await Expense.findOne({ idempotencyKey: input.idempotencyKey }).lean();
     if (existing) {
+      if (!matchesExpenseIdempotency(existing, input)) {
+        throw new AppError(
+          409,
+          'IDEMPOTENCY_CONFLICT',
+          'Idempotency key already used with different expense details',
+        );
+      }
       return apiSuccess({ expense: existing, duplicate: true });
     }
 

@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test",
+    "test": "tsx --test",
     "typecheck": "tsc --noEmit",
     "create-admin": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/create-admin.ts",
     "update-admin-credentials": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/update-admin-credentials.ts",

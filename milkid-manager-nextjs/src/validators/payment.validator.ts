@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectIdSchema } from './customer.validator';
+import { isoDateSchema, isoMonthSchema } from './date.validator';
 
 export const paymentMethodSchema = z.enum(['cash', 'UPI', 'bank_transfer', 'other']);
 
@@ -7,8 +8,8 @@ export const createPaymentApiSchema = z
   .object({
     customerId: objectIdSchema,
     amountPaise: z.number().int().positive('Payment amount must be greater than 0'),
-    billingMonth: z.string().regex(/^\d{4}-\d{2}$/, 'Billing month must be YYYY-MM'),
-    paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Payment date must be YYYY-MM-DD'),
+    billingMonth: isoMonthSchema,
+    paymentDate: isoDateSchema,
     paymentMethod: paymentMethodSchema.default('cash'),
     referenceNumber: z.string().trim().max(120).optional(),
     notes: z.string().trim().max(300).optional(),
@@ -19,7 +20,7 @@ export const createPaymentApiSchema = z
 
 export const paymentQuerySchema = z.object({
   customerId: objectIdSchema.optional(),
-  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  month: isoMonthSchema.optional(),
   paymentMethod: paymentMethodSchema.optional(),
   status: z.enum(['recorded', 'reversed']).optional(),
   page: z.coerce.number().int().min(1).optional().default(1),

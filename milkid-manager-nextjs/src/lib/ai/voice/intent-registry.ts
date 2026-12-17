@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDateSchema } from '@/validators/date.validator';
 
 export const voiceInterpretRequestSchema = z
   .object({
@@ -21,7 +22,7 @@ export const extractedVoiceSchema = z.object({
   amountRupees: z.number().positive().optional(),
   priceRupees: z.number().min(0).optional(),
   bottleQty: z.number().int().positive().optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date: isoDateSchema.optional(),
   paymentMethod: z.enum(['cash', 'UPI', 'bank_transfer', 'other']).optional(),
   area: z.string().trim().optional(),
   phone: z.string().trim().optional(),

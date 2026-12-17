@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Document, type Model, type Types } from 'mongoose';
+import { isValidCalendarDate } from '@/validators/date.validator';
 
 export type DeliveryStatus = 'pending' | 'delivered' | 'skipped';
 
@@ -22,6 +23,7 @@ const deliverySchema = new Schema<IDelivery>(
       type: String,
       required: true,
       match: /^\d{4}-\d{2}-\d{2}$/,
+      validate: { validator: (value: string) => isValidCalendarDate(value) },
     },
     quantityMl: { type: Number, required: true, min: 1 },
     unitPricePaise: { type: Number, required: true, min: 0 },
