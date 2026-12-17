@@ -9,7 +9,6 @@ import {
   IndianRupee,
   LogOut,
   TrendingUp,
-  UserRound,
   Users,
 } from 'lucide-react';
 import { signOut } from 'next-auth/react';
@@ -44,9 +43,9 @@ export function Sidebar() {
           title="Milkid Manager"
         >
           <img
-            src="/milkid-logo.jpg"
+            src="/milkid-logo.png"
             alt="Milkid logo"
-            className="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-stone-200"
+            className="h-9 w-9 shrink-0 rounded-xl object-cover object-center ring-1 ring-stone-200"
           />
           {!collapsed && (
             <div className="min-w-0">
@@ -109,21 +108,6 @@ export function Sidebar() {
       </nav>
 
       <div className="border-t border-stone-200 p-3">
-        <Link
-          href="/account"
-          aria-current={pathname === '/account' ? 'page' : undefined}
-          title={collapsed ? 'Account security' : undefined}
-          className={`mb-1 flex w-full items-center rounded-xl py-2.5 text-sm font-semibold transition-colors ${
-            collapsed ? 'justify-center px-2' : 'gap-3 px-3.5'
-          } ${
-            pathname === '/account'
-              ? 'bg-emerald-700 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-stone-100 hover:text-slate-900'
-          }`}
-        >
-          <UserRound className="h-5 w-5 shrink-0" />
-          {!collapsed && <span>Account security</span>}
-        </Link>
         <button
           type="button"
           title={collapsed ? 'Sign out' : undefined}

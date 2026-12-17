@@ -13,7 +13,7 @@ Internal dairy business management system built with **Next.js App Router**, **T
    - `AUTH_SECRET`: 32+ character random secret (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
    - `APP_TIMEZONE`: `Asia/Kolkata`
    - `AUTH_URL`, `RESEND_API_KEY`, and `EMAIL_FROM` to enable password reset and login-email confirmation through Resend.
-3. Create the administrator account:
+3. Create the initial administrator account (only when no administrator exists):
    ```bash
    npm run create-admin
    ```
@@ -21,6 +21,21 @@ Internal dairy business management system built with **Next.js App Router**, **T
    ```bash
    npm run dev
    ```
+
+### Updating an existing administrator's credentials
+
+Administrator credentials are stored in MongoDB, not in Vercel environment variables. Do not add client email or password variables to Vercel. The updater uses the existing `MONGODB_URI` and `AUTH_SECRET` application variables; `AUTH_SECRET` must be present because the shared environment validator requires it.
+
+Deploy this code to Vercel before updating production credentials so the session-version checks are active. Then, on a trusted machine with Vercel CLI access, pull the production environment into the ignored local `.env.local` file and run the update command:
+
+```bash
+vercel env pull .env.local --environment=production
+npm run update-admin-credentials
+```
+
+The script asks for the current and new email, reads the new password without echoing it, validates the account and email uniqueness, and requires a final confirmation before writing. It hashes the password with bcryptjs (12 rounds), preserves the user ID and role, clears outstanding email/password reset tokens, and invalidates existing sessions. The initial-admin script refuses to create another administrator once one exists. Do not pass credentials as command-line arguments, commit `.env.local`, or run this against production until you have verified the selected Vercel environment and explicitly approved the update.
+
+Afterward, test the new login in the production site, confirm the prior credentials are rejected, and confirm any previously signed-in browser is sent back to login when it requests a protected page or API. The updater changes only the administrator document; business records are not changed. If rollback is needed, run the same updater again using the current login email, the desired rollback email, and a fresh password. This preserves the administrator ID and invalidates sessions again.
 
 ### Vercel deployment
 

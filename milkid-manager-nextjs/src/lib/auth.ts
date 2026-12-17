@@ -36,7 +36,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const user = await User.findOne({ email }).select('+passwordHash');
         if (!user || !user.isActive || user.role !== 'admin') {
           if (process.env.NODE_ENV === 'development') {
-            console.warn('[auth] User not found or inactive:', email);
+            console.warn('[auth] User not found or inactive');
           }
           return null;
         }
@@ -44,7 +44,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const valid = await bcrypt.compare(password, user.passwordHash);
         if (!valid) {
           if (process.env.NODE_ENV === 'development') {
-            console.warn('[auth] Password mismatch for:', email);
+            console.warn('[auth] Password mismatch');
           }
           return null;
         }
@@ -57,6 +57,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           email: user.email,
           role: user.role,
+          sessionVersion: user.sessionVersion ?? 0,
         };
       },
     }),
@@ -65,13 +66,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.sub = user.id;
-        token.role = (user as { role?: string }).role ?? 'admin';
+        token.role = user.role;
+        token.sessionVersion = user.sessionVersion ?? 0;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user && token.sub) {
         session.user.id = token.sub;
+        session.user.sessionVersion =
+          typeof token.sessionVersion === 'number' ? token.sessionVersion : 0;
       }
       return session;
     },
