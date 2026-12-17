@@ -174,28 +174,28 @@ export function CostsView() {
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField id="c-feed" label="Feed / month (₹)">
-              <Input id="c-feed" type="number" min="0" step="any" value={paiseToRupees(form.feedPaise)} onChange={e => updateRupees('feedPaise', e.target.value)} />
+              <Input id="c-feed" type="number" min="0" step="any" value={form.feedPaise === 0 ? '' : paiseToRupees(form.feedPaise)} onChange={e => updateRupees('feedPaise', e.target.value)} />
             </FormField>
             <FormField id="c-labour" label="Labour / month (₹)">
-              <Input id="c-labour" type="number" min="0" step="any" value={paiseToRupees(form.labourPaise)} onChange={e => updateRupees('labourPaise', e.target.value)} />
+              <Input id="c-labour" type="number" min="0" step="any" value={form.labourPaise === 0 ? '' : paiseToRupees(form.labourPaise)} onChange={e => updateRupees('labourPaise', e.target.value)} />
             </FormField>
             <FormField id="c-vet" label="Veterinary & medicine (₹)">
-              <Input id="c-vet" type="number" min="0" step="any" value={paiseToRupees(form.veterinaryPaise)} onChange={e => updateRupees('veterinaryPaise', e.target.value)} />
+              <Input id="c-vet" type="number" min="0" step="any" value={form.veterinaryPaise === 0 ? '' : paiseToRupees(form.veterinaryPaise)} onChange={e => updateRupees('veterinaryPaise', e.target.value)} />
             </FormField>
             <FormField id="c-pack" label="Bottles & cleaning (₹)">
-              <Input id="c-pack" type="number" min="0" step="any" value={paiseToRupees(form.packagingPaise)} onChange={e => updateRupees('packagingPaise', e.target.value)} />
+              <Input id="c-pack" type="number" min="0" step="any" value={form.packagingPaise === 0 ? '' : paiseToRupees(form.packagingPaise)} onChange={e => updateRupees('packagingPaise', e.target.value)} />
             </FormField>
             <FormField id="c-fuel" label="Transport & fuel (₹)">
-              <Input id="c-fuel" type="number" min="0" step="any" value={paiseToRupees(form.transportPaise)} onChange={e => updateRupees('transportPaise', e.target.value)} />
+              <Input id="c-fuel" type="number" min="0" step="any" value={form.transportPaise === 0 ? '' : paiseToRupees(form.transportPaise)} onChange={e => updateRupees('transportPaise', e.target.value)} />
             </FormField>
             <FormField id="c-other" label="Other expenses (₹)">
-              <Input id="c-other" type="number" min="0" step="any" value={paiseToRupees(form.otherPaise)} onChange={e => updateRupees('otherPaise', e.target.value)} />
+              <Input id="c-other" type="number" min="0" step="any" value={form.otherPaise === 0 ? '' : paiseToRupees(form.otherPaise)} onChange={e => updateRupees('otherPaise', e.target.value)} />
             </FormField>
             <FormField id="c-liters" label="Litres sold per day">
-              <Input id="c-liters" type="number" min="0" step="any" value={mlToLitres(form.litresSoldPerDayMl)} onChange={e => updateLitres('litresSoldPerDayMl', e.target.value)} />
+              <Input id="c-liters" type="number" min="0" step="any" value={form.litresSoldPerDayMl === 0 ? '' : mlToLitres(form.litresSoldPerDayMl)} onChange={e => updateLitres('litresSoldPerDayMl', e.target.value)} />
             </FormField>
             <FormField id="c-price" label="Selling price (₹/L)">
-              <Input id="c-price" type="number" min="0" step="any" value={paiseToRupees(form.sellingPricePerLitrePaise)} onChange={e => updateRupees('sellingPricePerLitrePaise', e.target.value)} />
+              <Input id="c-price" type="number" min="0" step="any" value={form.sellingPricePerLitrePaise === 0 ? '' : paiseToRupees(form.sellingPricePerLitrePaise)} onChange={e => updateRupees('sellingPricePerLitrePaise', e.target.value)} />
             </FormField>
           </div>
         </section>
@@ -209,10 +209,10 @@ export function CostsView() {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField id="g-yield" label="Litres per cow per day">
-              <Input id="g-yield" type="number" min="0" step="any" value={mlToLitres(form.yieldPerCowPerDayMl)} onChange={e => updateLitres('yieldPerCowPerDayMl', e.target.value)} />
+              <Input id="g-yield" type="number" min="0" step="any" value={form.yieldPerCowPerDayMl === 0 ? '' : mlToLitres(form.yieldPerCowPerDayMl)} onChange={e => updateLitres('yieldPerCowPerDayMl', e.target.value)} />
             </FormField>
             <FormField id="g-target" label="Target litres per day">
-              <Input id="g-target" type="number" min="0" step="any" value={mlToLitres(form.targetLitresPerDayMl)} onChange={e => updateLitres('targetLitresPerDayMl', e.target.value)} />
+              <Input id="g-target" type="number" min="0" step="any" value={form.targetLitresPerDayMl === 0 ? '' : mlToLitres(form.targetLitresPerDayMl)} onChange={e => updateLitres('targetLitresPerDayMl', e.target.value)} />
             </FormField>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
