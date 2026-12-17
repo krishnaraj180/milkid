@@ -1,5 +1,7 @@
 # Milkid Manager — Phase 2 Test Report
 
+> This is the Phase 2 snapshot. For the latest Phase 4 local checks, including Tamil/₹ PDF regression coverage and current handover blockers, see [final-phase-4-report.md](./final-phase-4-report.md).
+
 ## Result
 
 **Source-level checks passed; client acceptance and production readiness remain blocked.** No production credentials or business data were read or changed. No deployment, database write, backup, or restore was attempted.

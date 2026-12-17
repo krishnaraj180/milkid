@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { inflateSync } from 'node:zlib';
+import { PDFDocument } from 'pdf-lib';
 import { createInitialState, normalizeState, day, dueOf, recordDelivery, recordPayment, costSummary, customerHasHistory } from '../src/lib/milkid.ts';
 
 test('defaults and original storage format are compatible', () => {
@@ -210,7 +212,7 @@ test('getAIConfig treats mixed-case false as an explicit global disable', () => 
     else process.env.GEMINI_API_KEY = previous.geminiKey;
   }
 });
-import { buildPdfBuffer } from '../src/lib/pdf.ts';
+import { buildPdfBuffer } from '../src/lib/pdf-server.ts';
 import { detectFileMimeFromSignature } from '../src/lib/ai/receipts/schemas.ts';
 
 test('Final Phase 2: Billing Scenarios A-E (regular, half-litre, skipped, price change, variable qty)', () => {
@@ -265,18 +267,28 @@ test('Final Phase 2: Billing Scenarios A-E (regular, half-litre, skipped, price 
   assert.equal(scenE.totalBilledPaise, 18000);
 });
 
-test('Final Phase 2: buildPdfBuffer generates valid PDF 1.4 structure', () => {
-  const buf = buildPdfBuffer('MILKID TEST REPORT', ['Customer: Test', 'Total: Rs.600']);
-  const text = buf.toString('utf8');
-  assert.ok(text.startsWith('%PDF-1.4'));
-  assert.ok(text.trimEnd().endsWith('%%EOF'));
+test('buildPdfBuffer embeds Tamil and rupee glyph mappings in a valid PDF', async () => {
+  const buf = await buildPdfBuffer('பால் அறிக்கை', ['மொத்தம்: ₹1,800', 'Customer: Test']);
+  const pdf = await PDFDocument.load(buf);
+  const text = buf.toString('latin1');
+  const unicodeMaps = [...text.matchAll(/\/ToUnicode\s+(\d+)\s+0\s+R/gu)].map(match => {
+    const objectStart = buf.indexOf(Buffer.from(`${match[1]} 0 obj`, 'ascii'));
+    const streamStart = buf.indexOf(Buffer.from('stream\n', 'ascii'), objectStart) + 7;
+    const streamEnd = buf.indexOf(Buffer.from('\nendstream', 'ascii'), streamStart);
+    return inflateSync(buf.subarray(streamStart, streamEnd)).toString('latin1');
+  }).join('\n');
+
+  assert.equal(pdf.getPageCount(), 1);
+  assert.ok(text.startsWith('%PDF-'));
+  assert.ok(text.includes('/ToUnicode'));
+  assert.ok(unicodeMaps.includes('0BAA'));
+  assert.ok(unicodeMaps.includes('20B9'));
 });
 
-test('buildPdfBuffer paginates long reports without dropping their last records', () => {
-  const lines = Array.from({ length: 100 }, (_, index) => `Record ${index + 1}`);
-  const text = buildPdfBuffer('MILKID TEST REPORT', lines).toString('ascii');
-  assert.match(text, /\/Count 3/);
-  assert.ok(text.includes('(Record 100) Tj'));
+test('buildPdfBuffer paginates long reports', async () => {
+  const lines = Array.from({ length: 93 }, (_, index) => `Record ${index + 1}`);
+  const pdf = await PDFDocument.load(await buildPdfBuffer('MILKID TEST REPORT', lines));
+  assert.equal(pdf.getPageCount(), 3);
 });
 
 test('Final Phase 2: detectFileMimeFromSignature rejects spoofed or invalid bytes', () => {

@@ -139,7 +139,7 @@ export function MoneyView() {
     }
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
     if (!summary) return;
     const pad = (v: string, w: number, right = false) =>
       right ? v.slice(0, w).padStart(w) : v.slice(0, w).padEnd(w);
@@ -149,28 +149,32 @@ export function MoneyView() {
       `Billing Month : ${month}          Generated : ${getBusinessDate()}`,
       line,
       `Total Customers : ${summary.totalCustomers}          Total Milk : ${mlToLitres(summary.totalDeliveredMl)} L`,
-      `Total Billed    : Rs.${paiseToRupees(summary.totalBilledPaise)}`,
-      `Total Collected : Rs.${paiseToRupees(summary.totalPaidPaise)}`,
-      `Total Due       : Rs.${paiseToRupees(summary.totalOutstandingPaise)}`,
+      `Total Billed    : ₹${paiseToRupees(summary.totalBilledPaise)}`,
+      `Total Collected : ₹${paiseToRupees(summary.totalPaidPaise)}`,
+      `Total Due       : ₹${paiseToRupees(summary.totalOutstandingPaise)}`,
       line,
       `${pad('Code', 10)} ${pad('Customer', 19)} ${pad('Litres', 7, true)} ${pad('Billed', 9, true)} ${pad('Paid', 9, true)} ${pad('Due', 9, true)} ${pad('Status', 8)}`,
       dash,
       ...items.map(
         r =>
-          `${pad(r.customerCode, 10)} ${pad(r.name, 19)} ${pad(`${mlToLitres(r.totalDeliveredMl)}L`, 7, true)} ${pad(`Rs.${paiseToRupees(r.totalBilledPaise)}`, 9, true)} ${pad(`Rs.${paiseToRupees(r.totalPaidPaise)}`, 9, true)} ${pad(`Rs.${paiseToRupees(r.outstandingPaise)}`, 9, true)} ${pad(STATUS_LABELS[r.paymentStatus].text, 8)}`,
+          `${pad(r.customerCode, 10)} ${pad(r.name, 19)} ${pad(`${mlToLitres(r.totalDeliveredMl)}L`, 7, true)} ${pad(`₹${paiseToRupees(r.totalBilledPaise)}`, 9, true)} ${pad(`₹${paiseToRupees(r.totalPaidPaise)}`, 9, true)} ${pad(`₹${paiseToRupees(r.outstandingPaise)}`, 9, true)} ${pad(STATUS_LABELS[r.paymentStatus].text, 8)}`,
       ),
       dash,
-      `${pad('TOTAL', 30)} ${pad(`${mlToLitres(summary.totalDeliveredMl)}L`, 7, true)} ${pad(`Rs.${paiseToRupees(summary.totalBilledPaise)}`, 9, true)} ${pad(`Rs.${paiseToRupees(summary.totalPaidPaise)}`, 9, true)} ${pad(`Rs.${paiseToRupees(summary.totalOutstandingPaise)}`, 9, true)}`,
+      `${pad('TOTAL', 30)} ${pad(`${mlToLitres(summary.totalDeliveredMl)}L`, 7, true)} ${pad(`₹${paiseToRupees(summary.totalBilledPaise)}`, 9, true)} ${pad(`₹${paiseToRupees(summary.totalPaidPaise)}`, 9, true)} ${pad(`₹${paiseToRupees(summary.totalOutstandingPaise)}`, 9, true)}`,
       line,
     ];
-    const blob = buildPdfBlob('MILKID DAIRY - MONTHLY BILLING STATEMENT', lines);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `milkid-billing-${month}.pdf`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('PDF report downloaded');
+    try {
+      const blob = await buildPdfBlob('MILKID DAIRY - MONTHLY BILLING STATEMENT', lines);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `milkid-billing-${month}.pdf`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('PDF report downloaded');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to generate PDF');
+    }
   }
 
   return (
@@ -276,40 +280,6 @@ export function MoneyView() {
           <div className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white px-4 py-2 shadow-xs">
             {items.map(row => {
               const badge = STATUS_LABELS[row.paymentStatus];
-
-              function handleDownloadPdf() {
-    if (!summary) return;
-    const pad = (v: string, w: number, right = false) =>
-      right ? v.slice(0, w).padStart(w) : v.slice(0, w).padEnd(w);
-    const line = '='.repeat(78);
-    const dash = '-'.repeat(78);
-    const lines = [
-      `Billing Month : ${month}          Generated : ${getBusinessDate()}`,
-      line,
-      `Total Customers : ${summary.totalCustomers}          Total Milk : ${mlToLitres(summary.totalDeliveredMl)} L`,
-      `Total Billed    : Rs.${paiseToRupees(summary.totalBilledPaise)}`,
-      `Total Collected : Rs.${paiseToRupees(summary.totalPaidPaise)}`,
-      `Total Due       : Rs.${paiseToRupees(summary.totalOutstandingPaise)}`,
-      line,
-      `${pad('Code', 10)} ${pad('Customer', 19)} ${pad('Litres', 7, true)} ${pad('Billed', 9, true)} ${pad('Paid', 9, true)} ${pad('Due', 9, true)} ${pad('Status', 8)}`,
-      dash,
-      ...items.map(
-        r =>
-          `${pad(r.customerCode, 10)} ${pad(r.name, 19)} ${pad(`${mlToLitres(r.totalDeliveredMl)}L`, 7, true)} ${pad(`Rs.${paiseToRupees(r.totalBilledPaise)}`, 9, true)} ${pad(`Rs.${paiseToRupees(r.totalPaidPaise)}`, 9, true)} ${pad(`Rs.${paiseToRupees(r.outstandingPaise)}`, 9, true)} ${pad(STATUS_LABELS[r.paymentStatus].text, 8)}`,
-      ),
-      dash,
-      `${pad('TOTAL', 30)} ${pad(`${mlToLitres(summary.totalDeliveredMl)}L`, 7, true)} ${pad(`Rs.${paiseToRupees(summary.totalBilledPaise)}`, 9, true)} ${pad(`Rs.${paiseToRupees(summary.totalPaidPaise)}`, 9, true)} ${pad(`Rs.${paiseToRupees(summary.totalOutstandingPaise)}`, 9, true)}`,
-      line,
-    ];
-    const blob = buildPdfBlob('MILKID DAIRY - MONTHLY BILLING STATEMENT', lines);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `milkid-billing-${month}.pdf`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('PDF report downloaded');
-  }
 
   return (
                 <div
