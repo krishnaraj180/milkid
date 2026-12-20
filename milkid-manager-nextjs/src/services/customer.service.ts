@@ -78,4 +78,10 @@ export const customerService = {
       method: 'DELETE',
     });
   },
+
+  permanentlyDelete(id: string): Promise<{ customer: CustomerRecord; deleted: boolean }> {
+    return apiRequest(`/api/customers/${id}?permanent=true`, {
+      method: 'DELETE',
+    });
+  },
 };
