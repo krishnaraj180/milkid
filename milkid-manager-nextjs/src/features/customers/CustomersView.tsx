@@ -50,6 +50,7 @@ export function CustomersView() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<CustomerRecord | null>(null);
   const [pendingDeactivate, setPendingDeactivate] = useState<CustomerRecord | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CustomerRecord | null>(null);
 
   const {
     register,
@@ -156,6 +157,17 @@ export function CustomersView() {
       await loadCustomers();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to reactivate customer');
+    }
+  }
+
+  async function handleDelete(c: CustomerRecord) {
+    try {
+      await customerService.permanentlyDelete(c._id);
+      showToast(`${c.name} permanently deleted`);
+      setPendingDelete(null);
+      await loadCustomers();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete customer');
     }
   }
 
@@ -320,21 +332,32 @@ export function CustomersView() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                   <Button variant="secondary" onClick={() => openEditForm(c)}>
                     <Edit2 className="h-3.5 w-3.5" />
                     Edit
                   </Button>
                   {c.isActive ? (
-                    <Button variant="danger" onClick={() => setPendingDeactivate(c)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Deactivate
-                    </Button>
+                    <>
+                      <Button variant="danger" onClick={() => setPendingDeactivate(c)}>
+                        Deactivate
+                      </Button>
+                      <Button variant="danger" onClick={() => setPendingDelete(c)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </>
                   ) : (
-                    <Button variant="secondary" onClick={() => handleReactivate(c)}>
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Reactivate
-                    </Button>
+                    <>
+                      <Button variant="secondary" onClick={() => handleReactivate(c)}>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Reactivate
+                      </Button>
+                      <Button variant="danger" onClick={() => setPendingDelete(c)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>
@@ -377,6 +400,20 @@ export function CustomersView() {
         onCancel={() => setPendingDeactivate(null)}
         onConfirm={() => {
           if (pendingDeactivate) handleDeactivate(pendingDeactivate);
+        }}
+      />
+      <ConfirmDialog
+        open={!!pendingDelete}
+        title="Delete Customer Permanently"
+        description={
+          pendingDelete
+            ? `Delete ${pendingDelete.name} permanently? This removes the customer and all delivery, payment, and bottle history. This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Permanently"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) handleDelete(pendingDelete);
         }}
       />
     </>

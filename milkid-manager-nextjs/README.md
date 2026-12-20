@@ -2,6 +2,12 @@
 
 Internal dairy business management system built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, **MongoDB Atlas (Mongoose)**, and **Auth.js**.
 
+## Release and handover status
+
+Version **1.0.0** is prepared locally but is not deployed or Git-tagged. The final release report is [docs/final-release-report.md](docs/final-release-report.md). It records the exact verification status and remaining blockers; do not treat local build results as production or client acceptance.
+
+Client instructions are in [docs/user-manual.md](docs/user-manual.md). Developer and operating procedures are in [docs/developer-guide.md](docs/developer-guide.md), [docs/deployment-guide.md](docs/deployment-guide.md), [docs/backup-and-restore.md](docs/backup-and-restore.md), and [docs/maintenance-guide.md](docs/maintenance-guide.md).
+
 ## Setup & Environment
 
 1. Install dependencies:

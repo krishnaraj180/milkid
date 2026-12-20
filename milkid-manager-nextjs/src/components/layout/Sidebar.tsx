@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 const NAV_ITEMS = [
   { href: '/today', label: 'Today', icon: CalendarCheck },
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
 export function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   return (
     <aside
@@ -111,7 +113,7 @@ export function Sidebar() {
         <button
           type="button"
           title={collapsed ? 'Sign out' : undefined}
-          onClick={() => signOut({ callbackUrl: '/login' })}
+          onClick={() => setConfirmSignOut(true)}
           className={`flex w-full items-center rounded-xl py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 ${
             collapsed ? 'justify-center px-2' : 'gap-3 px-3.5'
           }`}
@@ -120,6 +122,15 @@ export function Sidebar() {
           {!collapsed && <span>Sign out</span>}
         </button>
       </div>
+      <ConfirmDialog
+        open={confirmSignOut}
+        title="Sign out"
+        description="Are you sure you want to sign out?"
+        confirmLabel="Sign out"
+        overlayClassName={collapsed ? 'md:left-20' : 'md:left-64'}
+        onCancel={() => setConfirmSignOut(false)}
+        onConfirm={() => signOut({ callbackUrl: '/login' })}
+      />
     </aside>
   );
 }

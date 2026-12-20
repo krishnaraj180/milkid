@@ -3,7 +3,10 @@ import { AppError, handleApiError } from '@/lib/api-errors';
 import { apiSuccess } from '@/lib/api-response';
 import { connectToDatabase } from '@/lib/db';
 import { requireAdmin } from '@/lib/require-admin';
+import { BottleTransaction } from '@/models/BottleTransaction';
 import { Customer } from '@/models/Customer';
+import { Delivery } from '@/models/Delivery';
+import { Payment } from '@/models/Payment';
 import {
   objectIdSchema,
   updateCustomerApiSchema,
@@ -76,7 +79,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: NextRequest, context: RouteContext) {
+export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
     await requireAdmin();
     await connectToDatabase();
@@ -85,6 +88,23 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     const parsedId = objectIdSchema.safeParse(id);
     if (!parsedId.success) {
       throw new AppError(400, 'INVALID_ID', 'Invalid customer ID');
+    }
+
+    if (request.nextUrl.searchParams.get('permanent') === 'true') {
+      const customer = await Customer.findById(parsedId.data).lean();
+      if (!customer) {
+        throw new AppError(404, 'NOT_FOUND', 'Customer not found');
+      }
+
+      // Keep permanent deletion consistent by removing records owned by the customer too.
+      await Promise.all([
+        Delivery.deleteMany({ customerId: parsedId.data }),
+        Payment.deleteMany({ customerId: parsedId.data }),
+        BottleTransaction.deleteMany({ customerId: parsedId.data }),
+      ]);
+      await Customer.deleteOne({ _id: parsedId.data });
+
+      return apiSuccess({ customer, deleted: true });
     }
 
     const customer = await Customer.findByIdAndUpdate(
